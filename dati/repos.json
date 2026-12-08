@@ -1,16 +1,16 @@
 {
- "generets": "2026-12-07T18:18:49Z",
+ "generets": "2026-12-08T17:08:04Z",
  "repos": [
   {
-   "name": "Argent0rum.github.io",
-   "description": "Visi mani projekti vienā vietā",
+   "name": "latvijas-ekonomika",
+   "description": "Latvijas ekonomikas pārskats: galvenie rādītāji, automātiski atjaunināti no Eurostat",
    "homepage": null,
    "has_pages": true,
    "fork": false,
-   "pushed_at": "2026-12-07T18:18:11Z",
-   "created_at": "2026-10-21T21:36:34Z",
+   "pushed_at": "2026-12-08T16:53:15Z",
+   "created_at": "2026-10-21T20:55:43Z",
    "topics": [],
-   "html_url": "https://github.com/Argent0rum/Argent0rum.github.io"
+   "html_url": "https://github.com/Argent0rum/latvijas-ekonomika"
   },
   {
    "name": "manga-tracker",
@@ -18,21 +18,21 @@
    "homepage": null,
    "has_pages": true,
    "fork": false,
-   "pushed_at": "2026-12-07T18:15:12Z",
+   "pushed_at": "2026-12-08T09:29:40Z",
    "created_at": "2026-10-22T09:19:52Z",
    "topics": [],
    "html_url": "https://github.com/Argent0rum/manga-tracker"
   },
   {
-   "name": "latvijas-ekonomika",
-   "description": "Latvijas ekonomikas pārskats: galvenie rādītāji, automātiski atjaunināti no Eurostat",
+   "name": "Argent0rum.github.io",
+   "description": "Visi mani projekti vienā vietā",
    "homepage": null,
    "has_pages": true,
    "fork": false,
-   "pushed_at": "2026-12-07T17:13:41Z",
-   "created_at": "2026-10-21T20:55:43Z",
+   "pushed_at": "2026-12-07T18:18:51Z",
+   "created_at": "2026-10-21T21:36:34Z",
    "topics": [],
-   "html_url": "https://github.com/Argent0rum/latvijas-ekonomika"
+   "html_url": "https://github.com/Argent0rum/Argent0rum.github.io"
   },
   {
    "name": "aizsardzibas-izdevumi",
