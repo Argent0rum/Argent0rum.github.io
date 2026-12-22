@@ -1,13 +1,35 @@
 {
- "generets": "2026-12-21T17:59:54Z",
+ "generets": "2026-12-22T12:30:56Z",
  "repos": [
+  {
+   "name": "aizsardzibas-izdevumi",
+   "description": "Aizsardzības izdevumi Eiropā 2000–šodien: dati, aprēķini un grafiki kursa darbam",
+   "homepage": null,
+   "has_pages": true,
+   "fork": false,
+   "pushed_at": "2026-12-22T12:30:46Z",
+   "created_at": "2026-10-21T20:33:04Z",
+   "topics": [],
+   "html_url": "https://github.com/Argent0rum/aizsardzibas-izdevumi"
+  },
+  {
+   "name": "latvijas-ekonomika",
+   "description": "Latvijas ekonomikas pārskats: galvenie rādītāji, automātiski atjaunināti no Eurostat",
+   "homepage": null,
+   "has_pages": true,
+   "fork": false,
+   "pushed_at": "2026-12-22T12:30:22Z",
+   "created_at": "2026-10-21T20:55:43Z",
+   "topics": [],
+   "html_url": "https://github.com/Argent0rum/latvijas-ekonomika"
+  },
   {
    "name": "Argent0rum.github.io",
    "description": "Visi mani projekti vienā vietā",
    "homepage": null,
    "has_pages": true,
    "fork": false,
-   "pushed_at": "2026-12-21T17:58:46Z",
+   "pushed_at": "2026-12-22T12:29:58Z",
    "created_at": "2026-10-21T21:36:34Z",
    "topics": [],
    "html_url": "https://github.com/Argent0rum/Argent0rum.github.io"
@@ -18,21 +40,10 @@
    "homepage": null,
    "has_pages": true,
    "fork": false,
-   "pushed_at": "2026-12-21T17:57:00Z",
+   "pushed_at": "2026-12-22T04:26:57Z",
    "created_at": "2026-10-22T09:19:52Z",
    "topics": [],
    "html_url": "https://github.com/Argent0rum/manga-tracker"
-  },
-  {
-   "name": "latvijas-ekonomika",
-   "description": "Latvijas ekonomikas pārskats: galvenie rādītāji, automātiski atjaunināti no Eurostat",
-   "homepage": null,
-   "has_pages": true,
-   "fork": false,
-   "pushed_at": "2026-12-19T10:52:34Z",
-   "created_at": "2026-10-21T20:55:43Z",
-   "topics": [],
-   "html_url": "https://github.com/Argent0rum/latvijas-ekonomika"
   },
   {
    "name": "latvijas-dles",
@@ -44,17 +55,6 @@
    "created_at": "2026-10-30T15:20:58Z",
    "topics": [],
    "html_url": "https://github.com/Argent0rum/latvijas-dles"
-  },
-  {
-   "name": "aizsardzibas-izdevumi",
-   "description": "Aizsardzības izdevumi Eiropā 2000–šodien: dati, aprēķini un grafiki kursa darbam",
-   "homepage": null,
-   "has_pages": true,
-   "fork": false,
-   "pushed_at": "2026-12-01T07:30:29Z",
-   "created_at": "2026-10-21T20:33:04Z",
-   "topics": [],
-   "html_url": "https://github.com/Argent0rum/aizsardzibas-izdevumi"
   },
   {
    "name": "econ-playground",
