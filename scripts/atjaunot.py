@@ -46,7 +46,7 @@ def screenshot(repos):
     from playwright.sync_api import sync_playwright
     cfg = json.loads((ROOT / "projekti.json").read_text(encoding="utf-8"))
     hidden = {s.lower() for s in cfg.get("slept", [])}
-    todo = [r for r in repos if r["has_pages"] and not r["fork"] and r["name"].lower() not in hidden
+    todo = [r for r in repos if (r["has_pages"] or r.get("homepage")) and not r["fork"] and r["name"].lower() not in hidden
             and not (IMG / f"{r['name']}.jpg").exists()]
     if not todo:
         print("Visiem projektiem jau ir attēli.")

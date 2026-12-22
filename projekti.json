@@ -8,14 +8,32 @@
       "repo": "manga-tracker",
       "lv": {
         "nosaukums": "Next Chapter",
-        "apraksts": "Mans mangas, manhvu un manhua sekotājs: ~1300 sēriju no Comix, MangaDex, Weeb Central, mgeko, Mangakakalot un Comick vienā vietā, jaunas nodaļas automātiski, mani saraksti un vērtējumi, filtri, izlaišanas ritms, anime statuss, lasīšanas statistika, ieteikumi un gaumes karte (kas man patīk, ko pametu, aklie punkti, gaume laika gaitā)."
+        "apraksts": "Mans mangas, manhvu un manhua sekotājs: ~1400 sēriju no 7 lasīšanas vietnēm (Comix, MangaDex, Weeb Central u.c.) vienā vietā, jaunas nodaļas automātiski, mani saraksti un vērtējumi, filtri, izlaišanas ritms, anime statuss, lasīšanas statistika, ieteikumi un gaumes karte (kas man patīk, ko pametu, aklie punkti, gaume laika gaitā)."
       },
       "en": {
         "nosaukums": "Next Chapter",
-        "apraksts": "My manga, manhwa and manhua tracker: ~1,300 series from Comix, MangaDex, Weeb Central, mgeko, Mangakakalot and Comick in one place, new chapters automatically, my lists and scores, filters, release pace, anime status, reading stats, suggestions and a taste map (what I like, what I drop, blind spots, taste over time)."
+        "apraksts": "My manga, manhwa and manhua tracker: ~1,400 series from 7 reading sites (Comix, MangaDex, Weeb Central and more) in one place, new chapters automatically, my lists and scores, filters, release pace, anime status, reading stats, suggestions and a taste map (what I like, what I drop, blind spots, taste over time)."
       },
       "birkas": [
         "hobiji",
+        "interaktīvs"
+      ],
+      "atjauno": "dienā"
+    },
+    {
+      "repo": "latvijas-dles",
+      "url": "https://latvijas-dles.vercel.app/",
+      "lv": {
+        "nosaukums": "Latvijas dilles",
+        "apraksts": "Piecas ikdienas minēšanas spēles par Latviju: kur kartē atrodas vieta, silts–auksts, notikumi laika līnijā, cik kas maksā un cik Latvijā ir. Katru dienu jaunas mīklas visiem vienādas."
+      },
+      "en": {
+        "nosaukums": "Latvijas dilles",
+        "apraksts": "Five daily guessing games about Latvia (in Latvian): find a place on the map, hot and cold, events on a timeline, what things cost and how many there are. The same new puzzles for everyone each day."
+      },
+      "birkas": [
+        "spēles",
+        "Latvija",
         "interaktīvs"
       ],
       "atjauno": "dienā"
@@ -58,11 +76,11 @@
       "repo": "econ-playground",
       "lv": {
         "nosaukums": "Econ Playground",
-        "apraksts": "18 ekonomikas un statistikas tēmas ar interaktīviem grafikiem: piedāvājums un pieprasījums, IS-LM, AD-AS, ticamības intervāli, hipotēžu testi, regresija, fiksētie efekti un cenu indeksi. Lapa angļu valodā."
+        "apraksts": "21 ekonomikas un statistikas tēmas ar interaktīviem grafikiem: piedāvājums un pieprasījums, IS-LM, AD-AS, ticamības intervāli, hipotēžu testi, regresija, fiksētie efekti, dinamikas rindas un cenu indeksi. Angliski, daļa arī latviski."
       },
       "en": {
         "nosaukums": "Econ Playground",
-        "apraksts": "18 economics and statistics topics built around interactive graphs: supply and demand, IS-LM, AD-AS, confidence intervals, hypothesis tests, regression, fixed effects and price indices."
+        "apraksts": "21 economics and statistics topics built around interactive graphs: supply and demand, IS-LM, AD-AS, confidence intervals, hypothesis tests, regression, fixed effects, time series and price indices."
       },
       "birkas": [
         "mācības",
