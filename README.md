@@ -39,3 +39,7 @@ Pievieno ierakstu ar `"url"` repo vietā, piemēram `{"url": "https://...", "lv"
 
 Attēls tiek uztaisīts automātiski vienu reizi. Lai to atjaunotu, izdzēs `atteli/<repo>.jpg` —
 nākamajā rītā (vai palaižot Actions → "Atjaunot projektu sarakstu") tiks uztaisīts jauns.
+
+## Iknedēļas veselības pārbaude
+
+Katru pirmdienu GitHub pats pārbauda visas publiskās vietnes (`.github/workflows/veseliba.yml`): vai tās atveras, vai dati ir svaigi un vai strādā automātiskie darbi. Ja kaut kas nav kārtībā, šeit parādās ieraksts sadaļā **Issues** (GitHub par to atsūta e-pastu); kad viss ir salabots, tas aizveras pats. Claude limits netiek tērēts. Ko tieši pārbauda, var mainīt failā `veseliba.json`.

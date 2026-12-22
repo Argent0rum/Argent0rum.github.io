@@ -1,0 +1,36 @@
+# Weekly health check of all public sites: do they open, is the data fresh, do the automatic jobs run?
+# Opens an issue here when something is wrong and closes it when it is fixed. Free, does not use Claude.
+# Run it by hand: Actions → "Vietņu veselības pārbaude" → Run workflow.
+name: Vietņu veselības pārbaude
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "27 9 * * 1"
+  push:
+    branches: [main]
+    paths: ["veseliba.json", "scripts/veseliba.py", ".github/workflows/veseliba.yml"]
+
+permissions:
+  contents: read
+  issues: write
+  actions: read
+
+concurrency:
+  group: veseliba
+  cancel-in-progress: false
+
+jobs:
+  parbaudit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Pārbaudīt vietnes
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/veseliba.py

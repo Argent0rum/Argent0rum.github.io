@@ -1,0 +1,32 @@
+{
+  "_paskaidrojums": "Ko pārbauda iknedēļas veselības pārbaude (scripts/veseliba.py). Visas vietnes no dati/repos.json tiek pārbaudītas arī bez ieraksta šeit (vai lapa atveras un vai ielādējas tās faili). Šeit pievieno: 'dati' — datu fails, lauks ar datumu un cik dienas vecs tas drīkst būt; 'darbi' — GitHub Actions faili un pēc cik dienām bez veiksmīgas izpildes jābrīdina (0 = tikai pēdējā izpilde nedrīkst būt kļūdaina).",
+  "vietnes": {
+    "manga-tracker": {
+      "nosaukums": "Next Chapter",
+      "dati": [
+        { "fails": "data/releases.json", "lauks": "checked", "dienas": 2 },
+        { "fails": "data/library.json" }
+      ],
+      "darbi": { "check-releases.yml": 2, "next-check.yml": 2, "refresh-anilist.yml": 0 }
+    },
+    "latvijas-ekonomika": {
+      "nosaukums": "Ekonomika skaitļos",
+      "dati": [{ "fails": "data/dati.json", "lauks": "generets", "dienas": 21 }],
+      "darbi": { "atjaunot.yml": 4 }
+    },
+    "aizsardzibas-izdevumi": {
+      "nosaukums": "Aizsardzības izdevumi Eiropā",
+      "darbi": { "atjaunot-datus.yml": 35 }
+    },
+    "latvijas-dles": {
+      "nosaukums": "Latvijas dilles",
+      "darbi": { "cenas.yml": 32 }
+    },
+    "econ-playground": { "nosaukums": "Econ Playground" },
+    "Argent0rum.github.io": {
+      "nosaukums": "Publiskā projektu lapa",
+      "dati": [{ "fails": "dati/repos.json" }],
+      "darbi": { "atjaunot.yml": 4, "build-lab-data.yml": 15 }
+    }
+  }
+}
