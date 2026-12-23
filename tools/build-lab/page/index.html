@@ -1,5 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Build Lab</title>
+<meta name="claude:search" content="Build helper for Honkai: Star Rail and Genshin Impact. Pick a character for recommended gear, abilities and weapon or light cone rankings, import relics and artifacts from an in-game showcase, screenshots or a scanner to find the best combination, calculate team damage including Elation, Break, Lunar and Stellar reactions, and simulate speed and turn order. Similar to an optimizer or build guide site.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -256,6 +257,10 @@ details summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
 .mangrid input { width: 100% !important; }
 .tmsheet td select[data-mset] { margin-bottom: 4px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+details.imp{border-bottom:1px solid var(--line);padding:6px 0;margin:0}details.imp[hidden]{display:none}details.imp ol{margin:6px 0 8px;padding-left:1.3em}details.imp ol li{margin:3px 0}#impText{margin-top:10px}a.btn{text-decoration:none;display:inline-block}a.btn[aria-disabled=true]{opacity:.5;pointer-events:none}.tmtotal select{max-width:100%}
+.kitgrid{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+@media(max-width:760px){.kitgrid{grid-template-columns:minmax(0,1fr)}}
+#askWebL{display:inline-flex;gap:5px;align-items:center}#askWebL[hidden]{display:none}
 </style>
 
 <div class="wrap">
@@ -542,7 +547,7 @@ function parseBuffs(text) {
   if (/random|one of the following/i.test(text) && out.length > 1) { const n = out.length; for (const b of out) { b.v /= n; b.random = n; } }
   return out;
 }
-const SRC_LABEL = { all: "", normal: "Normal ATK", charged: "Charged", plunge: "Plunge", skill: "Skill", burst: "Burst", basic: "Basic ATK", ult: "Ultimate", fua: "Follow-up", dot: "DoT", elation: "Elation", reaction: "Reaction" };
+const SRC_LABEL = { all: "", normal: "Normal ATK", charged: "Charged", plunge: "Plunge", skill: "Skill", burst: "Burst", basic: "Basic ATK", ult: "Ultimate", fua: "Follow-up", dot: "DoT", elation: "Elation", reaction: "Reaction", elskill: "Elation Skill", boon: "Great Boon", pearl: "Pearl's extra hit", break: "Break", sbreak: "Super Break", lc: "Lunar-Charged", lb: "Lunar-Bloom", lcr: "Lunar-Crystallize", ssc: "Stellar-Conduct", ssw: "Stellar Swirl", ov: "Overloaded", sc: "Superconduct", ec: "Electro-Charged", hb: "Hyperbloom", bg: "Burgeon", bl: "Bloom", sw: "Swirl", bn: "Burning", vap: "Vaporize", melt: "Melt", agg: "Aggravate", spr: "Spread" };
 function defaultSource(g, c) {
   if (g === "hsr") return c.path === "Elation" ? "elation" : "all";
   const r = (c.build && c.build.role) || "";
@@ -699,7 +704,7 @@ function hsrBuildHTML(c) {
       ${c.targets ? `<div class="note" style="margin-top:6px">Targets: ${esc(c.targets)}</div>` : ""}</div>
     <div class="box"><h3>Light cones</h3><div class="lclist">${lcs.map((l, i) => `<div class="lc"><span class="rr">${l.r}★</span><span>${esc(l.name)}${!c.recLC && i === 0 ? ' <span class="muted small">signature</span>' : ""}</span></div>`).join("")}</div>
       <div class="note" style="margin-top:8px">Compare every ${esc(c.path)} light cone on your own stats in the <b>Light cones</b> tab.</div></div>
-    ${c.team && c.team.length ? `<div class="box"><h3>Example team</h3>${c.team.map(t => `<div>${esc((d.chars[t.id] || {}).name || t.id)} <span class="muted small">${esc((d.lcs[t.lc] || {}).name || "")}</span></div>`).join("")}</div>` : ""}
+    ${c.team && c.team.length ? `<div class="box"><h3>Example team</h3>${(c.teamAlt ? [...c.team, null, ...c.teamAlt] : c.team).map(t => t === null ? `<h3 style="margin-top:10px">With Aeon ★ Aha</h3>` : `<div>${esc((d.chars[t.id] || {}).name || t.id)} <span class="muted small">${esc((d.lcs[t.lc] || {}).name || "")}</span></div>`).join("")}</div>` : ""}
   </div>
   <p class="note" style="margin:12px 0 0">Source: ${esc(c.recSrc || (c.curated ? "curated from current community guides" : "Fribbels HSR Optimizer scoring data"))}. Weights (0–1) drive the relic scores in <b>My relics</b>.</p>`;
 }
@@ -731,12 +736,12 @@ function renderKit(c, body) {
   const g = S.game;
   if (g === "hsr") {
     const defLv = t => ({ "Basic ATK": 6, "Skill": 10, "Ultimate": 10, "Talent": 10, "Elation Skill": 10, "Memosprite Skill": 6, "Memosprite Talent": 6 })[t] || 1;
-    body.innerHTML = `<div class="grid2" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div>${c.kit.map((k, i) => { const key = c.id + ":" + i; const lv = S.kitLvl[key] || Math.min(k.m, defLv(k.t)); return `<div class="skill"><div class="st">${esc(k.t)}${k.tag ? " · " + esc(k.tag) : ""}</div><div class="sn">${esc(k.n)}</div>${k.m > 1 ? `<label class="lvl">Level <input type="range" min="1" max="${k.m}" value="${lv}" data-key="${key}"> <span class="num">${lv}</span></label>` : ""}<p>${esc(hsrText(k.d, k.p[lv - 1]))}</p></div>`; }).join("")}</div>
+    body.innerHTML = `<div class="grid2 kitgrid"><div>${c.kit.map((k, i) => { const key = c.id + ":" + i; const lv = S.kitLvl[key] || Math.min(k.m, defLv(k.t)); return `<div class="skill"><div class="st">${esc(k.t)}${k.tag ? " · " + esc(k.tag) : ""}</div><div class="sn">${esc(k.n)}</div>${k.m > 1 ? `<label class="lvl">Level <input type="range" min="1" max="${k.m}" value="${lv}" data-key="${key}"> <span class="num">${lv}</span></label>` : ""}<p>${esc(hsrText(k.d, k.p[lv - 1]))}</p></div>`; }).join("")}${(c.tr || []).map(e => `<div class="skill"><div class="st">Trace bonus ability</div><div class="sn">${esc(e.n)}</div><p>${esc(hsrText(e.d, e.p))}</p></div>`).join("")}</div>
       <div class="box"><h3>Eidolons</h3>${c.eid.map((e, i) => `<div class="skill"><div class="st">E${i + 1}</div><div class="sn">${esc(e.n)}</div><p class="small">${esc(hsrText(e.d))}</p></div>`).join("")}</div></div>`;
   } else {
     const lvl = S.kitLvl[c.id] || 10;
     body.innerHTML = `<label class="lvl" style="margin-bottom:8px">Talent level <input type="range" min="1" max="15" value="${lvl}" id="giLvl"> <span class="num">${lvl}</span></label>
-      <div class="grid2" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div>${c.tal.map(t => `<div class="skill"><div class="st">${esc(t.t)}</div><div class="sn">${esc(t.n)}</div><p>${esc(t.d)}</p>${t.lab && t.lab.length ? `<div class="tbl-wrap" style="margin-top:6px"><table><tbody>${t.lab.filter(l => l.includes("|")).map(l => { const [a, v] = giLabel(l, t.p, lvl); return `<tr><td>${esc(a)}</td><td class="r num">${esc(v)}</td></tr>`; }).join("")}</tbody></table></div>` : ""}</div>`).join("")}
+      <div class="grid2 kitgrid"><div>${c.tal.map(t => `<div class="skill"><div class="st">${esc(t.t)}</div><div class="sn">${esc(t.n)}</div><p>${esc(t.d)}</p>${t.lab && t.lab.length ? `<div class="tbl-wrap" style="margin-top:6px"><table><tbody>${t.lab.filter(l => l.includes("|")).map(l => { const [a, v] = giLabel(l, t.p, lvl); return `<tr><td>${esc(a)}</td><td class="r num">${esc(v)}</td></tr>`; }).join("")}</tbody></table></div>` : ""}</div>`).join("")}
         ${c.pas.map(p => `<div class="skill"><div class="st">Passive</div><div class="sn">${esc(p.n)}</div><p class="small">${esc(p.d)}</p></div>`).join("")}</div>
       <div class="box"><h3>Constellations</h3>${c.cons.map((e, i) => `<div class="skill"><div class="st">C${i + 1}</div><div class="sn">${esc(e.n)}</div><p class="small">${esc(e.d)}</p></div>`).join("")}</div></div>`;
     $("giLvl").addEventListener("input", e => { S.kitLvl[c.id] = +e.target.value; renderKit(c, body); });
@@ -783,7 +788,7 @@ function renderGear(c, body) {
   const w = weightsFor(g, c, setup.lcBase);
   if (!S.inv[g].length) {
     body.innerHTML = `<div class="empty-state"><b>No ${g === "hsr" ? "relics" : "artifacts"} saved yet</b>
-      Add pieces one by one, or import a scanner export, in <b>My gear</b>. Then this tab picks the best combination for ${esc(c.name)}, grades each piece and shows what to farm next.
+      Import your in-game showcase, screenshots or a scanner export in <b>My gear</b>, or add pieces one by one. Then this tab picks the best combination for ${esc(c.name)}, grades each piece and shows what to farm next.
       <div class="toolbar" style="justify-content:center;margin-top:14px"><button class="btn primary" id="goInv">Add gear</button><button class="btn" id="loadEx">Try with example gear</button></div></div>`;
     $("goInv").onclick = () => { S.view = "inv"; render(); };
     $("loadEx").onclick = () => { S.inv[g] = makeExamples(g); scheduleSave(g); toast("Loaded example gear — marked “example”"); render(); };
@@ -850,6 +855,15 @@ function wpnOptions(c, cur) {
 }
 
 /* ============ weapon / LC calc ============ */
+// Star Rail Elation damage: ATK and DMG bonuses do nothing, Elation, crit, ignored DEF and damage taken do
+function elaBuffs(text, id) { return tmRead(tmPrep(text, { n: { Elation: 4 }, ela: 4, aha: true })).filter(b => b.to !== "one" && b.to !== "others" && ["ATK%", "DEF%", "SPD%", "SPD", "CR", "CD", "Elation", "DEFSHRED", "VULN", "MERRY"].includes(b.k)).map((b, i) => ({ id: id + ":e" + i, s: b.k, v: b.v, src: ["all"], lbl: tmBuffText(b), stacks: b.note && /stacks/.test(b.note) ? parseInt(b.note) : 0 })); }
+function elaIndex(c, T, on) {
+  const x = {}; for (const b of on) x[b.s] = (x[b.s] || 0) + b.v; const B = T._base, g = k => x[k] || 0;
+  const F = { ATK: T.ATK + B.ATK * g("ATK%"), DEF: T.DEF + B.DEF * g("DEF%"), HP: T.HP, SPD: T.SPD + c.base.SPD * g("SPD%") + g("SPD"), CR: T["CRIT Rate"] + g("CR"), CD: T["CRIT DMG"] + g("CD"), Elation: (T.Elation || 0) + g("Elation") };
+  const L = []; for (const t of (c.tr || []).map(e => hsrText(e.d, e.p)).concat(c.kit.filter(k => k.t === "Talent").map(k => hsrText(k.d, k.p[Math.min(tmLvl(k), k.p.length) - 1])))) L.push(...tmConv(t, null).L);
+  const add = L.filter(b => b.to === "self").map(b => [b.k, b.scale.fn(F)[0]]); for (const [k, v] of add) F[k] += v;
+  return (1 + F.Elation) * (1 + g("MERRY")) * (1 + Math.min(1, Math.max(0, F.CR)) * F.CD) * 100 / (115 * (1 - Math.min(1, g("DEFSHRED"))) + 100) * (1 + g("VULN"));
+}
 function renderWeapons(c, body) {
   const g = S.game, d = S.data[g];
   const key = g + ":" + c.id; const wc = S.wc[key] = S.wc[key] || {};
@@ -860,16 +874,16 @@ function renderWeapons(c, body) {
   const slots = GAME[g].slots;
   const inv = S.inv[g];
   const res = inv.length ? optimize(g, c, inv, w) : null;
-  const picks = res ? slots.map(s => res.chosen[s] && res.chosen[s].p) : [];
-  const disabled = new Set(wc.off || []);
+  const picks = res ? slots.map(s => res.chosen[s] && res.chosen[s].p) : tmTypical(g, c, setup.lcBase, 5);
+  const disabled = new Set(wc.off || []), EL = g === "hsr" && source === "elation";
   let rows;
   if (g === "hsr") {
     rows = Object.entries(d.lcs).filter(([, l]) => l.path === c.path).map(([id, l]) => {
       const T = totals(g, c, picks, { __lc: { ATK: l.stats.ATK, HP: l.stats.HP, DEF: l.stats.DEF } });
       const text = hsrText(l.d, l.p[Math.min(ref, l.p.length || 1) - 1]);
-      const buffs = parseBuffs(text).map((b, i) => ({ ...b, id: id + ":" + i }));
+      const buffs = EL ? elaBuffs(text, id) : parseBuffs(text).map((b, i) => ({ ...b, id: id + ":" + i }));
       const on = buffs.filter(b => !disabled.has(b.id));
-      return { id, name: l.name, r: l.r, idx: dmgIndex(g, c, T, scale, on, reaction, source), base: `ATK ${Math.round(l.stats.ATK)} · HP ${Math.round(l.stats.HP)} · DEF ${Math.round(l.stats.DEF)}`, text, buffs, T };
+      return { id, name: l.name, r: l.r, idx: EL ? elaIndex(c, T, on) : dmgIndex(g, c, T, scale, on, reaction, source), base: `ATK ${Math.round(l.stats.ATK)} · HP ${Math.round(l.stats.HP)} · DEF ${Math.round(l.stats.DEF)}`, text, buffs, T };
     });
   } else {
     const seenW = new Set();
@@ -887,10 +901,10 @@ function renderWeapons(c, body) {
     <div class="wcalc">
       <div class="controls">
         <label class="f">${g === "hsr" ? "Superimposition" : "Refinement"}<select id="wcRef">${[1, 2, 3, 4, 5].map(i => `<option value="${i}" ${i === ref ? "selected" : ""}>${g === "hsr" ? "S" : "R"}${i}</option>`).join("")}</select></label>
-        <label class="f">Damage scales with<select id="wcScale">${(g === "hsr" ? ["ATK", "HP", "DEF"] : ["ATK", "HP", "DEF", "EM"]).map(s => `<option ${s === scale ? "selected" : ""}>${s}</option>`).join("")}</select></label>
+        <label class="f"${EL ? " hidden style=\"display:none\"" : ""}>Damage scales with<select id="wcScale">${(g === "hsr" ? ["ATK", "HP", "DEF"] : ["ATK", "HP", "DEF", "EM"]).map(s => `<option ${s === scale ? "selected" : ""}>${s}</option>`).join("")}</select></label>
         <label class="f">Main damage source<select id="wcSrc">${srcOpts.map(o => `<option value="${o}" ${o === source ? "selected" : ""}>${o === "all" ? "Only general DMG bonuses" : o === "any" ? "Count every DMG bonus" : SRC_LABEL[o] + " damage"}</option>`).join("")}</select></label>
         ${g === "gi" ? `<label class="f">Reaction<select id="wcReact"><option value="none" ${reaction === "none" ? "selected" : ""}>None / transformative</option><option value="amp" ${reaction === "amp" ? "selected" : ""}>Vaporize / Melt (EM counts)</option></select></label>` : ""}
-        <span class="small muted" style="max-width:52ch">${inv.length ? "Uses your best gear combination from My " + (g === "hsr" ? "relics" : "artifacts") + "." : "No gear saved, so this compares the " + (g === "hsr" ? "light cones" : "weapons") + " on base stats only. Add gear for a real comparison."}</span>
+        <span class="small muted" style="max-width:52ch">${inv.length ? "Uses your best gear combination from My " + (g === "hsr" ? "relics" : "artifacts") + "." : "No gear saved, so this compares the " + (g === "hsr" ? "light cones" : "weapons") + " on a typical finished build (recommended sets and main stats, 5 good substat rolls per piece). Add your gear for your own numbers."}</span>
       </div>
       <div class="tbl-wrap"><table>
         <thead><tr><th>#</th><th>${g === "hsr" ? "Light cone" : "Weapon"}</th><th class="r">Damage</th><th>Stats</th><th>Passive bonuses counted <span class="muted" style="text-transform:none;letter-spacing:0">(untick conditional ones)</span></th>${g === "gi" ? '<th class="r">ER</th>' : ""}</tr></thead>
@@ -899,10 +913,10 @@ function renderWeapons(c, body) {
           <td><b>${esc(r.name)}</b> <span class="stars">${r.r}★</span>${recSet.has(r.id) ? ' <span class="pill" style="font-size:.7rem">recommended</span>' : ""}<details><summary>passive</summary><div class="small">${esc(r.text)}</div></details></td>
           <td class="r num"><b>${(r.idx / top * 100).toFixed(1)}%</b></td>
           <td class="small num">${esc(r.base)}</td>
-          <td><div class="buffs">${r.buffs.length ? r.buffs.map(b => { const counts = b.s !== "DMG%" || b.src.includes("all") || source === "any" || b.src.includes(source); return `<label style="${counts ? "" : "opacity:.5"}" title="${counts ? "" : "Not counted for the chosen damage source"}"><input type="checkbox" data-b="${esc(b.id)}" ${disabled.has(b.id) ? "" : "checked"}>${b.s === "DMG%" ? esc((b.src.includes("all") ? "" : b.src.map(x => SRC_LABEL[x]).join("/") + " ") + "DMG") : esc(short(b.s))} +${b.s === "Elemental Mastery" ? +b.v.toFixed(0) : (b.v * 100).toFixed(1) + "%"}${b.stacks ? " (" + b.stacks + " stacks)" : ""}${b.random ? " (random, avg)" : ""}</label>`; }).join("") : '<span class="muted">none detected</span>'}</div></td>
+          <td><div class="buffs">${r.buffs.length ? r.buffs.map(b => { const counts = b.s !== "DMG%" || b.src.includes("all") || source === "any" || b.src.includes(source); return `<label style="${counts ? "" : "opacity:.5"}" title="${counts ? "" : "Not counted for the chosen damage source"}"><input type="checkbox" data-b="${esc(b.id)}" ${disabled.has(b.id) ? "" : "checked"}>${b.lbl ? esc(b.lbl) : b.s === "DMG%" ? esc((b.src.includes("all") ? "" : b.src.map(x => SRC_LABEL[x]).join("/") + " ") + "DMG") : esc(short(b.s))} +${b.s === "Elemental Mastery" || b.s === "SPD" ? +b.v.toFixed(0) : (b.v * 100).toFixed(1) + "%"}${b.stacks ? " (" + b.stacks + " stacks)" : ""}${b.random ? " (random, avg)" : ""}</label>`; }).join("") : '<span class="muted">none detected</span>'}</div></td>
           ${g === "gi" ? `<td class="r num small">${fmtStat("gi", "Energy Recharge", r.er, 0)}</td>` : ""}
         </tr>`).join("")}</tbody></table></div>
-      <p class="note" style="margin-top:10px">Damage is an estimate relative to the top option: scaling stat × (1 + DMG bonus) × (1 + CRIT Rate × CRIT DMG)${g === "gi" ? " × EM factor for Vaporize/Melt" : ""}. Passive bonuses are read automatically from the description and assumed active at full stacks; untick any that will not be up. Bonuses that only buff teammates, and effects such as extra hits, energy, SPD or shields, are not counted.</p>
+      <p class="note" style="margin-top:10px">Damage is an estimate relative to the top option: ${EL ? "(1 + Elation) × (1 + CRIT Rate × CRIT DMG) × enemy defence × damage taken. ATK and DMG bonuses do not raise Elation damage, except where a trace turns ATK or SPD into Elation (included)" : "scaling stat × (1 + DMG bonus) × (1 + CRIT Rate × CRIT DMG)"}${g === "gi" ? " × EM factor for Vaporize/Melt" : ""}. Passive bonuses are read automatically from the description and assumed active at full stacks; untick any that will not be up. Bonuses that only buff teammates${EL ? " (such as Elation for one ally)" : ""}, ${EL ? "extra Punchline, " : ""}and effects such as extra hits, energy, SPD or shields, are not counted.</p>
     </div>`;
   $("wcRef").onchange = e => { wc.ref = +e.target.value; savePrefs(); renderWeapons(c, body); };
   $("wcScale").onchange = e => { wc.scale = e.target.value; savePrefs(); renderWeapons(c, body); };
@@ -943,10 +957,17 @@ function renderInventory() {
         </form>
       </div>
       <div class="box">
-        <h3>Import from a scanner</h3>
-        <p class="note" style="margin-top:0">${g === "hsr" ? "Paste the JSON from a relic scanner (Reliquary Archiver, Kel-Z HSR Scanner) or a Fribbels optimizer save file." : "Paste a GOOD-format export (Inventory Kamera, Irminsul, Genshin Optimizer or Akasha)."} Or choose the file.</p>
-        <textarea id="impText" placeholder='{"relics": [ … ]}'></textarea>
-        <div class="toolbar" style="margin-top:8px"><input type="file" id="impFile" accept=".json,application/json" aria-label="Choose export file"><label class="small" style="display:inline-flex;gap:5px;align-items:center"><input type="checkbox" id="impReplace" checked> Replace current gear</label><button class="btn primary" id="impBtn">Import</button></div>
+        <h3>Import your gear</h3>
+        <details class="imp" open><summary><b>From your in-game profile</b> (quickest, no app needed)</summary>
+          <ol class="note"><li>In the game, put the characters you want in your profile's character showcase and turn on “show character details”.</li><li>Type your UID and open the page. It shows a wall of text from Enka.Network, a public fan service that reads showcases.</li><li>Select all of it, copy it, paste it into the box below and press Import.</li></ol>
+          <div class="toolbar"><label class="small">UID <input id="impUid" inputmode="numeric" maxlength="10" value="${esc(LS.get("bl.uid." + g, ""))}" style="width:8.5em"></label><a class="btn" id="impOpen" target="_blank" rel="noopener">Open my showcase data</a></div></details>
+        <details class="imp" id="impShots" ${S.img ? "" : "hidden"}><summary><b>From screenshots</b> (Claude reads them)</summary>
+          <p class="note">Take a screenshot of each ${g === "hsr" ? "relic" : "artifact"}'s detail panel, with its name, main stat, level and substats readable. Up to 24 at a time. You check the result before it is saved.</p>
+          <div class="toolbar"><input type="file" id="shotFiles" accept="image/png,image/jpeg,image/webp" multiple aria-label="Choose screenshots"><button class="btn primary" id="shotBtn">Read screenshots</button></div><div id="shotMsg" class="small" aria-live="polite"></div><div id="shotOut"></div></details>
+        <details class="imp"><summary><b>From a scanner</b> (your whole inventory)</summary>
+        <p class="note">${g === "hsr" ? "Paste the JSON from a relic scanner (Reliquary Archiver, Kel-Z HSR Scanner) or a Fribbels optimizer save file." : "Paste a GOOD-format export (Inventory Kamera, Irminsul, Genshin Optimizer or Akasha)."} Or choose the file.</p></details>
+        <textarea id="impText" aria-label="Data to import" placeholder="Paste showcase data or a scanner export here"></textarea>
+        <div class="toolbar" style="margin-top:8px"><input type="file" id="impFile" accept=".json,application/json" aria-label="Choose export file"><label class="small" style="display:inline-flex;gap:5px;align-items:center"><input type="checkbox" id="impReplace" checked> Replace all current gear (a showcase only replaces its own characters)</label><button class="btn primary" id="impBtn">Import</button></div>
         <div id="impMsg" class="small" style="margin-top:6px"></div>
       </div>
     </div>
@@ -959,7 +980,7 @@ function renderInventory() {
       <td class="num small">${(p.subs || []).map(s => esc(short(s.s)) + " " + fmtStat(g, s.s, s.v)).join(" · ")}</td>
       <td class="small">${esc(p.loc || "")}</td>
       <td style="white-space:nowrap"><button class="btn" data-edit="${p.id}" style="padding:2px 8px">Edit</button> <button class="btn danger" data-del="${p.id}" style="padding:2px 8px">Delete</button></td></tr>`).join("")}</tbody></table></div>${list.length > 400 ? `<p class="note">Showing 400 of ${list.length}. Use the filters to narrow down.</p>` : ""}`
-      : `<div class="empty-state"><b>Nothing here yet</b>Add your first piece with the form, import a scanner export, or load example gear to see how the analysis works.</div>`}`;
+      : `<div class="empty-state"><b>Nothing here yet</b>Import your in-game showcase above, add a piece with the form, or load example gear to see how the analysis works.</div>`}`;
   // dynamic selects
   const fillSetMain = () => {
     const slot = $("pSlot").value;
@@ -992,9 +1013,16 @@ function renderInventory() {
   $("exBtn").onclick = () => { const ex = makeExamples(g); S.inv[g] = S.inv[g].filter(p => !p.ex).concat(ex); scheduleSave(g); toast("Example gear added (marked “example”)"); render(); };
   $("exportBtn").onclick = async () => { const txt = JSON.stringify({ game: g, pieces: inv }, null, 1); try { await navigator.clipboard.writeText(txt); toast("Copied " + inv.length + " pieces"); } catch (e) { $("impText").value = txt; $("impText").select(); toast("Select-all and copy from the box"); } };
   $("impFile").onchange = e => { const file = e.target.files[0]; if (!file) return; const r = new FileReader(); r.onload = () => { $("impText").value = r.result; }; r.readAsText(file); };
+  const uidLink = () => { const v = $("impUid").value.replace(/\D/g, ""); LS.set("bl.uid." + g, v); const a = $("impOpen"); if (/^\d{9,10}$/.test(v)) { a.href = "https://enka.network/api/" + (g === "hsr" ? "hsr/" : "") + "uid/" + v + "/"; a.removeAttribute("aria-disabled"); } else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); } };
+  $("impUid").oninput = uidLink; uidLink();
+  $("shotBtn").onclick = () => readShots(g);
   $("impBtn").onclick = () => {
     const msg = $("impMsg"); msg.className = "small"; let j;
     try { j = JSON.parse($("impText").value); } catch (e) { msg.className = "err"; msg.textContent = "That isn't valid JSON. Paste the whole export file."; return; }
+    const ek = enkaKind(j); if (ek && ek !== g) { msg.className = "err"; msg.textContent = "That is " + (ek === "hsr" ? "Star Rail" : "Genshin") + " data. Switch the game at the top first."; return; }
+    if (ek) { const r = importEnka(g, j); if (!r.chars.length) { msg.className = "err"; msg.textContent = "The showcase is empty or its details are hidden. Turn on “show character details” in the game, wait a few minutes and open the page again."; return; }
+      const who = new Set(r.chars.map(c => norm(c.name))); S.inv[g] = S.inv[g].filter(p => !p.ex && !who.has(norm(p.loc))).concat(r.pieces); for (const c of r.chars) { const k = g + ":" + c.id, wc = S.wc[k] = S.wc[k] || {}; if (c.w) { wc[g === "hsr" ? "lc" : "w"] = c.w; wc.rk = c.rk; } wc.cn = c.cn; }
+      if (S.team[g]) S.team[g].mode = "mine"; scheduleSave(g); savePrefs(); render(); toast("Imported " + r.chars.length + (r.chars.length === 1 ? " character and " : " characters and ") + r.pieces.length + " pieces" + (r.skipped ? ", skipped " + r.skipped : "")); return; }
     const { pieces, skipped } = g === "hsr" ? importHsr(j) : importGi(j);
     if (!pieces.length) { msg.className = "err"; msg.textContent = "No " + (g === "hsr" ? "relics" : "artifacts") + " found in that file" + (skipped ? " (" + skipped + " skipped)" : "") + "."; return; }
     S.inv[g] = $("impReplace").checked ? pieces : S.inv[g].concat(pieces);
@@ -1003,6 +1031,63 @@ function renderInventory() {
 }
 
 /* ============ importers ============ */
+// showcase data from Enka.Network (pasted by the user; the page itself cannot reach other sites)
+function enkaKind(j) { return j && j.detailInfo ? "hsr" : j && (j.avatarInfoList || (j.playerInfo && !j.artifacts)) ? "gi" : null; }
+const ENKA_HSR = { HPDelta: "HP", AttackDelta: "ATK", DefenceDelta: "DEF", HPAddedRatio: "HP%", AttackAddedRatio: "ATK%", DefenceAddedRatio: "DEF%", SpeedDelta: "SPD", CriticalChance: "CRIT Rate", CriticalChanceBase: "CRIT Rate", CriticalDamage: "CRIT DMG", CriticalDamageBase: "CRIT DMG", StatusProbability: "Effect Hit Rate", StatusProbabilityBase: "Effect Hit Rate", StatusResistance: "Effect RES", StatusResistanceBase: "Effect RES", BreakDamageAddedRatio: "Break Effect", BreakDamageAddedRatioBase: "Break Effect", SPRatioBase: "Energy Regeneration Rate", HealRatioBase: "Outgoing Healing Boost",
+  PhysicalAddedRatio: "Physical DMG Boost", FireAddedRatio: "Fire DMG Boost", IceAddedRatio: "Ice DMG Boost", ThunderAddedRatio: "Lightning DMG Boost", WindAddedRatio: "Wind DMG Boost", QuantumAddedRatio: "Quantum DMG Boost", ImaginaryAddedRatio: "Imaginary DMG Boost" };
+const ENKA_GI = { HP: "HP", ATTACK: "ATK", DEFENSE: "DEF", HP_PERCENT: "HP%", ATTACK_PERCENT: "ATK%", DEFENSE_PERCENT: "DEF%", CRITICAL: "CRIT Rate", CRITICAL_HURT: "CRIT DMG", CHARGE_EFFICIENCY: "Energy Recharge", HEAL_ADD: "Healing Bonus", ELEMENT_MASTERY: "Elemental Mastery", PHYSICAL_ADD_HURT: "Physical DMG Bonus", FIRE_ADD_HURT: "Pyro DMG Bonus", ELEC_ADD_HURT: "Electro DMG Bonus", WATER_ADD_HURT: "Hydro DMG Bonus", GRASS_ADD_HURT: "Dendro DMG Bonus", WIND_ADD_HURT: "Anemo DMG Bonus", ROCK_ADD_HURT: "Geo DMG Bonus", ICE_ADD_HURT: "Cryo DMG Bonus" };
+const ENKA_SLOT = { EQUIP_BRACER: "Flower", EQUIP_NECKLACE: "Plume", EQUIP_SHOES: "Sands", EQUIP_RING: "Goblet", EQUIP_DRESS: "Circlet" }, giProp = p => ENKA_GI[String(p || "").replace("FIGHT_PROP_", "")];
+function importEnka(g, j) {
+  const d = S.data[g], pieces = [], chars = []; let skipped = 0; const seen = new Set();
+  const list = g === "hsr" ? [].concat(j.detailInfo.avatarDetailList || [], j.detailInfo.assistAvatarList || []) : j.avatarInfoList || [];
+  const bySet = {}, byW = {}, byC = {}; if (g === "hsr") for (const [n, x] of Object.entries(d.sets)) bySet[x.id] = n; else { for (const x of Object.values(d.sets)) bySet[x.gid] = x.name; for (const [k, x] of Object.entries(d.weapons)) byW[x.gid] = k; for (const [k, x] of Object.entries(d.chars)) byC[x.gid] = k; }
+  const travellerEl = { 502: "Anemo", 504: "Pyro", 506: "Geo", 507: "Electro", 508: "Dendro", 503: "Hydro", 505: "Cryo", 702: "Anemo", 704: "Pyro", 706: "Geo", 707: "Electro", 708: "Dendro", 703: "Hydro", 705: "Cryo" };
+  for (const a of list) {
+    if (!a || seen.has(a.avatarId)) continue; seen.add(a.avatarId); let id, w, rk = 1, cn = 0; const got = [];
+    if (g === "hsr") {
+      id = [a.avatarId, a.avatarId + "b1", a.avatarId > 8000 ? a.avatarId - 1 : "", a.avatarId > 8000 ? a.avatarId + 1 : ""].map(String).find(k => d.chars[k]); if (a.equipment) { w = d.lcs[a.equipment.tid] ? String(a.equipment.tid) : null; rk = +a.equipment.rank || 1; } cn = +a.rank || 0;
+      for (const r of a.relicList || []) { const f = r._flat || r.flat || {}, tid = String(r.tid || ""), set = bySet[f.setID || tid.slice(1, 4)], slot = ["", "Head", "Hands", "Body", "Feet", "Planar Sphere", "Link Rope"][r.type || +tid.slice(4)], pr = (f.props || []).map(p => ({ s: ENKA_HSR[p.type], v: +p.value })); if (!set || !slot || !pr.length || !pr[0].s || tid[0] !== "6") { skipped++; continue; } got.push({ set, slot, lvl: Math.min(15, +r.level || 0), main: pr[0].s, subs: pr.slice(1).filter(x => x.s && x.v > 0) }); }
+    } else {
+      id = byC[a.avatarId]; if (!id && (a.avatarId === 10000005 || a.avatarId === 10000007)) { const el = travellerEl[a.skillDepotId]; id = Object.keys(d.chars).find(k => /traveler|aether|lumine/i.test(k) && (!el || d.chars[k].el === el)); } cn = (a.talentIdList || []).length;
+      for (const e of a.equipList || []) { const f = e.flat || {}; if (e.weapon) { w = byW[e.itemId] || null; rk = 1 + (+Object.values(e.weapon.affixMap || {})[0] || 0); continue; } if (!e.reliquary) continue;
+        const set = bySet[f.setId || +((String(f.icon).match(/_(\d{5})_/) || [])[1])], slot = ENKA_SLOT[f.equipType], main = giProp(f.reliquaryMainstat && f.reliquaryMainstat.mainPropId); if (!set || !slot || !main || (f.rankLevel && f.rankLevel < 5)) { skipped++; continue; }
+        got.push({ set, slot, lvl: Math.min(20, (+e.reliquary.level || 1) - 1), main, subs: (f.reliquarySubstats || []).map(x => { const s = giProp(x.appendPropId); return s && { s, v: PCT_GI.has(s) ? +x.statValue / 100 : +x.statValue }; }).filter(Boolean) }); }
+    }
+    if (!id) { skipped += got.length; continue; } const name = d.chars[id].name; chars.push({ id, name, w, rk: Math.min(5, rk), cn: Math.min(6, cn) }); for (const p of got) pieces.push({ id: uid(), ...p, loc: name, ex: false });
+  }
+  return { pieces, chars, skipped };
+}
+// screenshots: Claude reads them, the page checks every value, the user confirms
+function shotPiece(g, r) {
+  const d = S.data[g], sets = g === "hsr" ? d.setNames : Object.values(d.sets).map(x => x.name), warn = [], fix = x => { x = String(x || "").trim(); const all = [...new Set([...GAME[g].subStats, ...Object.values(g === "hsr" ? HSR_MAIN_OPTS : GAME.gi.mains).flat(), "HP", "ATK"])]; return all.find(s => norm(s) === norm(x) && /%$/.test(s) === /%$/.test(x)) || null; };
+  const set = sets.find(n => norm(n) === norm(r.set)), slot = GAME[g].slots.find(x => norm(x) === norm(r.slot)); if (!set || !slot) return null;
+  const fixed = GAME[g].fixedMain[slot], opts = fixed ? [fixed] : g === "hsr" ? HSR_MAIN_OPTS[slot] : GAME.gi.mains[slot], main = fixed || opts.find(o => norm(o) === norm(r.main) && /%$/.test(o) === /%$/.test(String(r.main || ""))) || opts.find(o => norm(o) === norm(r.main)); if (!main) return null;
+  if (g === "hsr" && GAME.hsr.planarSlots.includes(slot) !== !!d.sets[set].planar) warn.push("this set has no " + slot);
+  const subs = []; for (const x of Array.isArray(r.subs) ? r.subs : []) { const s = fix(x && x[0]), v0 = parseFloat(String(x && x[1]).replace(",", ".")); if (!s || !(v0 > 0) || s === main || subs.some(q => q.s === s)) { warn.push("a substat could not be read"); continue; } const v = isPct(g, s) ? v0 / 100 : v0, mx = subMax(g, s); if (!mx || v > mx * 6.2 || v < mx * .6) warn.push(short(s) + " looks off"); subs.push({ s, v }); }
+  if (subs.length < 3) warn.push("fewer than three substats"); if (r.unsure) warn.push("Claude was not sure");
+  const who = d.list.find(c => norm(c.name) === norm(r.equipped));
+  return { p: { id: uid(), set, slot, lvl: Math.max(0, Math.min(GAME[g].maxLvl, parseInt(r.level, 10) || 0)), main, subs: subs.slice(0, 4), loc: who ? who.name : "", ex: false }, warn };
+}
+async function readShots(g) {
+  const files = [...$("shotFiles").files].slice(0, 24), msg = $("shotMsg"), box = $("shotOut"); if (!files.length) { msg.textContent = "Choose one or more screenshots first."; return; } if (!S.sample || !S.img) return;
+  const d = S.data[g], per = Math.max(1, Math.min(3, S.img.maxCount || 3)), found = []; let bad = 0, stop = ""; $("shotBtn").disabled = true; box.innerHTML = "";
+  const prompt = `The images are screenshots of ${g === "hsr" ? "relics from Honkai: Star Rail" : "artifacts from Genshin Impact"}. Read every ${g === "hsr" ? "relic" : "artifact"} whose stats are visible. Copy numbers exactly as shown; never guess or fill in a value you cannot read. The game may be in another language: answer with the English names from these lists.
+Slots: ${GAME[g].slots.join(", ")}
+Stats: ${[...new Set([...GAME[g].subStats, ...Object.values(g === "hsr" ? HSR_MAIN_OPTS : GAME.gi.mains).flat()])].join(", ")} (use the % name when the number has a % sign)
+Sets: ${(g === "hsr" ? d.setNames : Object.values(d.sets).map(x => x.name)).join("; ")}
+Reply with only a JSON object: {"pieces":[{"slot":"...","set":"...","level":15,"main":"...","subs":[["CRIT Rate",6.2]],"equipped":"character name if shown, else null","unsure":true if any part was hard to read, else false}]}. Skip grey, not yet unlocked substats.`;
+  for (let i = 0; i < files.length && !stop; i += per) {
+    msg.textContent = "Claude is reading screenshots " + (i + 1) + "–" + Math.min(files.length, i + per) + " of " + files.length + "…";
+    try { const r = await S.sample.json(prompt, { images: files.slice(i, i + per), cache: false }); for (const x of (r && r.pieces) || []) { const q = shotPiece(g, x); if (q) found.push(q); else bad++; } }
+    catch (e) { const c = e && e.code; if (c === "invalid_json" || c === "image_rejected") bad++; else stop = c === "not_granted" ? "Claude was not allowed to read them." : c === "rate_limited" ? "Your Claude usage limit was reached." : "Claude could not be reached."; }
+    if (S.game !== g || S.view !== "inv" || !$("shotOut")) return;
+  }
+  if (!$("shotBtn")) return; $("shotBtn").disabled = false; msg.textContent = (stop ? stop + " " : "") + "Found " + found.length + " piece" + (found.length === 1 ? "" : "s") + (bad ? ", " + bad + " could not be read" : "") + "." + (found.length ? " Compare them with your screenshots, untick any that are wrong, then add them." : "");
+  if (!found.length) return;
+  $("shotOut").innerHTML = `<div class="tbl-wrap"><table class="invtable"><tbody>${found.map((q, i) => `<tr><td><input type="checkbox" data-shot="${i}" ${q.warn.length ? "" : "checked"} aria-label="Add this piece"></td><td>${esc(q.p.slot)} +${q.p.lvl}<div class="small">${esc(q.p.set)}</div></td><td class="num small"><b>${esc(short(q.p.main))}</b><br>${q.p.subs.map(x => esc(short(x.s)) + " " + fmtStat(g, x.s, x.v)).join(" · ")}</td><td class="small">${esc(q.p.loc)}${q.warn.length ? `<div class="err">Check: ${esc([...new Set(q.warn)].join(", "))}</div>` : ""}</td></tr>`).join("")}</tbody></table></div><button class="btn primary" id="shotAdd" style="margin-top:8px">Add ticked pieces</button>`;
+  $("shotAdd").onclick = () => { const add = found.filter((q, i) => { const b = document.querySelector(`[data-shot="${i}"]`); return b && b.checked; }).map(q => q.p); if (!add.length) { toast("Tick at least one piece"); return; } for (const p of add) if (p.loc) for (const o of S.inv[g]) if (o.slot === p.slot && norm(o.loc) === norm(p.loc)) o.loc = ""; S.inv[g] = S.inv[g].filter(p => !p.ex).concat(add); scheduleSave(g); render(); toast("Added " + add.length + " pieces"); };
+}
+
 const HSR_KEY = { "HP": "HP", "ATK": "ATK", "DEF": "DEF", "HP_": "HP%", "ATK_": "ATK%", "DEF_": "DEF%", "HP%": "HP%", "ATK%": "ATK%", "DEF%": "DEF%", "SPD": "SPD", "SPD_": "SPD", "CRIT Rate": "CRIT Rate", "CRIT Rate_": "CRIT Rate", "CRIT DMG": "CRIT DMG", "CRIT DMG_": "CRIT DMG",
   "Effect Hit Rate": "Effect Hit Rate", "Effect Hit Rate_": "Effect Hit Rate", "Effect RES": "Effect RES", "Effect RES_": "Effect RES", "Break Effect": "Break Effect", "Break Effect_": "Break Effect", "Energy Regeneration Rate": "Energy Regeneration Rate", "Energy Regeneration Rate_": "Energy Regeneration Rate",
   "Outgoing Healing Boost": "Outgoing Healing Boost", "Outgoing Healing Boost_": "Outgoing Healing Boost" };
@@ -1069,7 +1154,7 @@ function renderAsk(c) {
   box.hidden = false;
   box.innerHTML = `<h3 style="margin-bottom:6px">Ask about ${esc(c.name)}</h3>
     <div class="toolbar"><textarea id="askQ" placeholder="e.g. Is it worth switching to the 4pc set before my substats are better? Which teammate should hold Silken Moon?" aria-label="Question"></textarea></div>
-    <div class="toolbar" style="margin-top:6px"><button class="btn primary" id="askBtn">Ask</button><span class="small muted">Sends this character's kit summary, the recommended build and your best current gear.</span></div>
+    <div class="toolbar" style="margin-top:6px"><button class="btn primary" id="askBtn">Ask</button><label class="small" id="askWebL" ${S.web ? "" : "hidden"}><input type="checkbox" id="askWeb" checked> look things up online</label><span class="small muted">Sends this character's kit summary, the recommended build and your best current gear.</span></div>
     <div class="answer" id="askA"></div>`;
   $("askBtn").onclick = async () => {
     const q = $("askQ").value.trim(); if (!q) return; const a = $("askA"); a.textContent = "Thinking…"; $("askBtn").disabled = true;
@@ -1078,10 +1163,13 @@ function renderAsk(c) {
       let gear = "No gear saved.";
       if (S.inv[g].length) { const r = optimize(g, c, S.inv[g], w); gear = GAME[g].slots.map(s => { const x = r.chosen[s]; return x ? `${s}: ${x.p.set}, main ${x.p.main}, subs ${x.p.subs.map(y => y.s + " " + fmtStat(g, y.s, y.v)).join(", ")} (score ${x.sc.toFixed(1)})` : `${s}: none`; }).join("\n"); }
       const build = g === "hsr" ? JSON.stringify({ relics: c.relics, ornaments: c.ornaments, mains: c.mains, subs: c.subs, targets: c.targets }) : JSON.stringify(c.build);
-      const kit = g === "hsr" ? c.kit.map(k => k.t + " — " + k.n + ": " + hsrText(k.d, k.p[Math.min(k.m, 10) - 1])).join("\n") : c.tal.map(t => t.t + " — " + t.n + ": " + t.d.slice(0, 600)).join("\n");
-      const prompt = `You are a concise ${g === "hsr" ? "Honkai: Star Rail" : "Genshin Impact"} build advisor. Answer the player's question in under 180 words, plain text, practical.\nCharacter: ${c.name} (${c.el}, ${g === "hsr" ? c.path : c.wt}).\nKit:\n${kit}\nRecommended build data: ${build}\nPlayer's current best gear:\n${gear}\nQuestion: ${q}`;
-      const res = await S.sample(prompt, { onText: ({ text }) => { a.textContent = text; } });
+      const kit = g === "hsr" ? c.kit.map(k => k.t + " — " + k.n + ": " + hsrText(k.d, k.p[Math.min(tmLvl(k), k.p.length) - 1])).concat((c.tr || []).map(e => "Trace — " + e.n + ": " + hsrText(e.d, e.p))).join("\n") : c.tal.map(t => t.t + " — " + t.n + ": " + t.d.slice(0, 600)).join("\n");
+      const web = S.web && $("askWeb") && $("askWeb").checked;
+      const prompt = `You are a concise ${g === "hsr" ? "Honkai: Star Rail" : "Genshin Impact"} build advisor. Answer the player's question in under 180 words, plain text, practical.\nCharacter: ${c.name} (${c.el}, ${g === "hsr" ? c.path : c.wt}).\nKit:\n${kit}\nRecommended build data: ${build}\nPlayer's current best gear:\n${gear}\n${web ? "Today is " + new Date().toDateString() + ". Your own knowledge of this game may be out of date: search the web when the answer depends on the current patch, new characters or current guides.\n" : ""}Question: ${q}`;
+      const res = await S.sample(prompt, { ...(web ? { webSearch: true } : {}), onText: ({ text }) => { a.textContent = text; } });
       a.textContent = res.text;
+      const src = (res.sources || []).filter(x => x && /^https?:/.test(x.url)).slice(0, 6);
+      if (src.length) { const p = document.createElement("div"); p.className = "small muted"; p.style.marginTop = "8px"; p.append("Sources: "); src.forEach((x, i) => { if (i) p.append(" · "); const l = document.createElement("a"); l.href = x.url; l.target = "_blank"; l.rel = "noopener"; l.textContent = x.title || x.url; p.append(l); }); a.append(p); }
     } catch (e) { a.textContent = e && e.code === "rate_limited" ? "Too many questions right now — try again in a minute." : e && e.code === "not_granted" ? "Asking Claude isn't allowed on this page." : "Couldn't get an answer."; if (e && e.code === "not_granted") $("askBox").hidden = true; }
     $("askBtn").disabled = false;
   };
@@ -1316,6 +1404,7 @@ function renderSpeed() {
   <div class="card pad">
     <div class="toolbar" style="margin-bottom:6px"><h2 style="margin-right:auto">Speed &amp; turns</h2>
       <button class="btn primary" type="button" data-act="preset">Load “My team”</button>
+      <button class="btn" type="button" data-act="team">Use this team in the Team calculator</button>
       <button class="btn" type="button" data-act="clear">Empty all slots</button></div>
     <p class="note" style="margin:0 0 12px;max-width:90ch">Every unit gets a turn when its <b>action value</b> (AV) runs out: <b>AV = 10000 ÷ SPD</b>, so 134 SPD means a turn every 74.6 AV. The first cycle lasts 150 AV and every later one 100 AV. Pick your team, type each SPD from the game (or build it with the calculator), and the timeline below shows who moves when.</p>
     <div class="toolbar" style="margin-bottom:12px">
@@ -1486,6 +1575,7 @@ function mountSpeed() {
     if (b.dataset.roll != null) { const m = s.members[+b.dataset.m]; const v = +b.dataset.roll; m.subs = v ? Math.round(((parseFloat(m.subs) || 0) + v) * 10) / 10 : 0; spdSave(); renderSpeed(); return; }
     const a = b.dataset.act; if (!a) return;
     if (a === "preset") { S.spd = spdPreset(); toast("Loaded My team — type your in-game SPD for each character"); }
+    else if (a === "team") { const l = s.members.filter(m => m.id && S.data.hsr.chars[m.id]); if (!l.length) { toast("Pick at least one character first"); return; } const t = tmState("hsr"), old = Object.fromEntries(t.slots.map(x => [x.id, x])); t.slots = [0, 1, 2, 3].map(i => l[i] ? { ...(old[l[i].id] || { id: l[i].id }), ...(l[i].lc ? { w: l[i].lc, rank: +l[i].s || 1 } : {}) } : { id: "" }); t.rsrc = "spd"; t.cyc = Math.min(5, +s.cycles || 4); spdSave(); tmSave(); S.view = "team"; render(); return; }
     else if (a === "clear") { s.members = [spdBlank(), spdBlank(), spdBlank(), spdBlank()]; }
     else if (a === "addEff") s.effects.push({ id: uid(), on: true, type: "adv", val: 50, tgt: "m0", trg: "m1", k: 0, turns: 1, label: "" });
     else if (a === "delEff") s.effects.splice(+b.dataset.j, 1);
@@ -1505,17 +1595,17 @@ const TM = { X: {}, n: 0, res: null };
 S.team = LS.get("bl.team", {});
 const TM_DMG_PATHS = new Set(["Destruction", "The Hunt", "Hunt", "Erudition", "Nihility", "Remembrance", "Elation"]);
 const TM_ELS = "Physical|Pyro|Hydro|Electro|Cryo|Anemo|Geo|Dendro|Fire|Ice|Lightning|Wind|Quantum|Imaginary";
-const TM_NAME = { "HP%": "HP", "ATK%": "ATK", "DEF%": "DEF", "SPD%": "SPD", CR: "CRIT Rate", CD: "CRIT DMG", EM: "Elemental Mastery", ER: "Energy Recharge", DMG: "DMG bonus", RESPEN: "Enemy RES lowered / ignored", DEFSHRED: "Enemy DEF lowered / ignored", VULN: "Enemy takes more DMG", HP: "HP (flat)", ATK: "ATK (flat)", DEF: "DEF (flat)", SPD: "SPD (flat)" };
-const TM_FLAT = new Set(["HP", "ATK", "DEF", "SPD", "EM"]);
+const TM_NAME = { "HP%": "HP", "ATK%": "ATK", "DEF%": "DEF", "SPD%": "SPD", CR: "CRIT Rate", CD: "CRIT DMG", EM: "Elemental Mastery", ER: "Energy Recharge", DMG: "DMG bonus", RESPEN: "Enemy RES lowered / ignored", DEFSHRED: "Enemy DEF lowered / ignored", VULN: "Enemy takes more DMG", HP: "HP (flat)", ATK: "ATK (flat)", DEF: "DEF (flat)", SPD: "SPD (flat)", Elation: "Elation", MERRY: "Merrymake (more Elation DMG)", EMUL: "Bigger multiplier", BEFF: "Weakness Break Efficiency", SBRK: "Super Break DMG", RXBASE: "Reaction base DMG", RXELEV: "Reaction DMG elevated", RXFLAT: "Reaction flat DMG", "Break Effect": "Break Effect", "Effect Hit Rate": "Effect Hit Rate" };
+const TM_FLAT = new Set(["HP", "ATK", "DEF", "SPD", "EM", "RXFLAT"]);
 const pc = (v, d) => (v * 100).toFixed(d == null ? 1 : d) + "%";
 const n0 = v => Math.round(v).toLocaleString("en-US");
 
 function tmState(g) {
   let t = S.team[g];
   if (!t || !Array.isArray(t.slots)) {
-    const d = S.data[g], first = d.chars[S.sel[g]] ? S.sel[g] : d.list[0].id, ids = [first];
-    if (g === "hsr") for (const x of d.chars[first].team || []) if (d.chars[x.id] && ids.length < 4 && !ids.includes(x.id)) ids.push(x.id);
-    t = S.team[g] = { mode: S.inv[g].length ? "mine" : "sandbox", enemies: 1, elvl: g === "hsr" ? 95 : 90, weak: true, broken: false, res: 10, dur: 20, slots: [0, 1, 2, 3].map(i => ({ id: ids[i] || "" })), buffs: {}, custom: [] };
+    const d = S.data[g], first = d.chars[S.sel[g]] ? S.sel[g] : d.list[0].id, ids = [first], lc = {};
+    if (g === "hsr") for (const x of d.chars[first].team || []) if (d.chars[x.id] && ids.length < 4 && !ids.includes(x.id)) { ids.push(x.id); if (x.lc) lc[x.id] = x.lc; }
+    t = S.team[g] = { mode: S.inv[g].length ? "mine" : "sandbox", enemies: 1, elvl: g === "hsr" ? 95 : 90, weak: true, broken: false, res: 10, dur: 20, slots: [0, 1, 2, 3].map(i => ({ id: ids[i] || "", ...(lc[ids[i]] ? { w: lc[ids[i]] } : {}) })), buffs: {}, custom: [] };
   }
   t.buffs = t.buffs || {}; t.custom = t.custom || [];
   return t;
@@ -1541,7 +1631,7 @@ function tmMember(g, t, i) {
   const c = { id: sl.id, ...c0 }, wc = S.wc[g + ":" + c.id] || {}, m = { i, sl, c, g, name: c.name };
   if (g === "hsr") { m.wid = sl.w || wc.lc || (c.recLC && c.recLC[0]) || c.sigLC; m.w = d.lcs[m.wid] || null; const st = m.w ? m.w.stats : {}; m.wb = { ATK: st.ATK || 0, HP: st.HP || 0, DEF: st.DEF || 0 }; }
   else { m.wid = sl.w || wc.w || (c.build && c.build.weapons[0]) || Object.keys(d.weapons).find(k => d.weapons[k].type === c.wt && d.weapons[k].r === 4); m.w = d.weapons[m.wid] || null; m.wb = { ATK: m.w ? m.w.atk : 0, HP: 0, DEF: 0 }; }
-  m.rank = Math.min(5, Math.max(1, +sl.rank || 1)); m.cons = Math.min(6, Math.max(0, +sl.cons || 0));
+  m.rank = Math.min(5, Math.max(1, +sl.rank || (!sl.w || sl.w === (wc.lc || wc.w) ? +wc.rk : 0) || 1)); m.cons = Math.min(6, Math.max(0, sl.cons == null ? +wc.cn || 0 : +sl.cons || 0));
   m.base = g === "hsr" ? { HP: c.base.HP + m.wb.HP, ATK: c.base.ATK + m.wb.ATK, DEF: c.base.DEF + m.wb.DEF, SPD: c.base.SPD, CR: c.base["CRIT Rate"] || .05, CD: c.base["CRIT DMG"] || .5, EM: 0, ER: 1 }
                        : { HP: c.base.hp, ATK: c.base.attack + m.wb.ATK, DEF: c.base.defense, SPD: 0, CR: c.cr || .05, CD: c.cd || .5, EM: 0, ER: 1 };
   let want = sl.gear || (t.mode === "mine" ? "mine" : "typ"), pieces = null;
@@ -1562,7 +1652,7 @@ function tmKey(s) {
   const e = s.match(/^(\w+) DMG (?:Bonus|Boost)$/); if (e) return ["DMG", e[1]];
   return [{ "CRIT Rate": "CR", "CRIT DMG": "CD", "Elemental Mastery": "EM", "Energy Recharge": "ER", "Energy Regeneration Rate": "ER" }[s] || s];
 }
-const TM_MAN = ["HP", "ATK", "DEF", "SPD", "EM", "CR", "CD", "ER", "DMG"], TM_MANP = new Set(["CR", "CD", "ER", "DMG"]);
+const TM_MAN = ["HP", "ATK", "DEF", "SPD", "EM", "CR", "CD", "ER", "DMG", "Elation"], TM_MANP = new Set(["CR", "CD", "ER", "DMG", "Elation"]);
 function tmGearMods(m) {
   const g = m.g, c = m.c, mods = [], sub = {};
   if (m.gear === "manual") { const q = m.msets; m.sets = [];
@@ -1580,54 +1670,65 @@ function tmGearMods(m) {
   return mods;
 }
 function tmFinal(m, mods) {
-  const sum = k => mods.reduce((a, x) => a + (x.k === k ? x.v : 0), 0), b = m.base, F = {};
+  const sum = k => mods.reduce((a, x) => a + (x.k === k && !((k === "CR" || k === "CD") && x.tags) ? x.v : 0), 0), b = m.base, F = {};
   for (const k of ["HP", "ATK", "DEF"]) F[k] = b[k] * (1 + sum(k + "%")) + sum(k);
-  F.SPD = b.SPD * (1 + sum("SPD%")) + sum("SPD"); F.CR = b.CR + sum("CR"); F.CD = b.CD + sum("CD"); F.EM = sum("EM"); F.ER = b.ER + sum("ER"); F.baseATK = b.ATK;
+  F.SPD = b.SPD * (1 + sum("SPD%")) + sum("SPD"); F.CR = b.CR + sum("CR"); F.CD = b.CD + sum("CD"); F.EM = sum("EM"); F.ER = b.ER + sum("ER"); F.Elation = sum("Elation"); F["Effect Hit Rate"] = sum("Effect Hit Rate"); F["Break Effect"] = sum("Break Effect"); F.baseATK = b.ATK;
   return F;
 }
 
 /* ---------- reading buffs out of game text ---------- */
-const TM_STAT = "All-Type RES PEN|(?:" + TM_ELS + ") RES PEN|RES PEN|(?:All-Type |Elemental |All Elemental |(?:" + TM_ELS + ") )?RES|CRIT Rate|CRIT DMG|Max HP|Elemental Mastery|Energy Recharge|ATK|DEF|SPD|DMG (?:taken|received)|(?:[A-Z][A-Za-z-]+,? (?:and |or |ATK )?){0,4}DMG(?: Bonus| Boost| dealt)?";
+const TM_STAT = "Elation(?! DMG| Skill| character| teammate| Path|\"|,)|Elation DMG taken|All-Type RES PEN|(?:" + TM_ELS + ") RES PEN|RES PEN|(?:All-Type |Elemental |All Elemental |(?:" + TM_ELS + ") )?RES|CRIT Rate|CRIT DMG|Max HP|Elemental Mastery|Energy Recharge|ATK|DEF|SPD|DMG (?:taken|received)|(?:[A-Z][A-Za-z-]+,? (?:and |or |ATK )?){0,4}DMG(?: Bonus| Boost| dealt)?";
 const TM_RE = new RegExp("(" + TM_STAT + ")\\b((?:(?!DMG|ATK|DEF|RES\\b|SPD|\\bHP\\b|CRIT)[^.%\\d\\n]){0,70}?)(\\bby\\s+|\\+\\s?|\\bequal to\\s+)([\\d.]+)(%?)(?:\\s+of\\s+[^,\\n]{0,40}?\\b(ATK|Max HP|HP|DEF|Elemental Mastery|CRIT DMG)\\b)?(?:\\s+plus\\s+([\\d.,]+)(%?))?", "g");
 const TM_RE2 = new RegExp("\\b(?:gains?|obtains?|grants?|receives?|provides?)\\s+(?:an?\\s+)?([\\d.]+)(%?)\\s+(?:increased |more |additional |bonus )?((?:(?:All |Elemental |" + TM_ELS + ") ?){0,2}DMG(?: Bonus| Boost)?|ATK|CRIT Rate|CRIT DMG|Elemental Mastery|Energy Recharge|Max HP|DEF)", "g");
-const TM_RE3 = /ignor(?:es?|ing)\s+([\d.]+)% of (?:the |an? |its |their )?(?:target(?:'s|s')? |enem(?:y|ies)(?:'s|')? |opponents?(?:'s|')? )?DEF/gi;
+const TM_RE3 = /ignor(?:es?|ing)\s+([\d.]+)% of [^.%]{0,40}?DEF/gi;
 const TM_RE4 = new RegExp("([\\d.]+)% ((?:(?:Elemental|" + TM_ELS + ") )?DMG Bonus)[^.\\n]{0,90}?for every point of Elemental Mastery", "g");
 function tmTarget(ctx, kind) {
   if (kind === "enemy") return "enemy";
   if (/first (?:character|ally)/i.test(ctx)) return "first";
   if (/(?:single|designated|target(?:ed)?|one|that|specified|chosen) (?:ally|teammate|character|party member)|\ban ally(?! target)/i.test(ctx)) return "one";
+  if (/target who has become/i.test(ctx)) return "one"; if (/\ban ally target\b|that target's/i.test(ctx)) return "team";
   if (/other (?:allies|nearby party members|party members|characters|teammates)|all teammates|\(excluding|excluding (?:this unit|self|the wearer)/i.test(ctx)) return "others";
   if (/all allies|allies'|ally targets|allied targets|party members|active character|characters within|all characters|the team/i.test(ctx)) return "team";
   return "self";
 }
-function tmRead(text) {
+const RX_RE = [["lc,lb,lcr", /Lunar Reaction/i], ["ssc,ssw", /Stellar Glimmer/i], ["lc", /Lunar-Charged/i], ["lb", /Lunar-Bloom/i], ["lcr", /Lunar-Crystallize/i], ["ssc", /Stellar-Conduct/i], ["ssw", /Stellar[- ]Swirl/i], ["ov", /Overloaded/i], ["sc", /(?<!Stellar-)\bSuperconduct/i], ["ec", /Electro-Charged/i], ["hb", /Hyperbloom/i], ["bg", /Burgeon/i], ["bl", /(?<!Lunar-)\bBloom/i], ["sw", /(?<!Stellar )(?<!Stellar-)\bSwirl/i], ["bn", /\bBurning/i], ["vap", /Vaporize/i], ["melt", /\bMelt\b/i], ["agg", /Aggravate/i], ["spr", /\bSpread\b/i]];
+const RX_ALL = new Set(RX_RE.flatMap(([c]) => c.split(",")));
+function rxCodes(t) { return [...new Set(RX_RE.filter(([, re]) => re.test(t)).flatMap(([c]) => c.split(",")))]; }
+const RX_WORD = "(?:Lunar-Charged|Lunar-Bloom|Lunar-Crystallize|Stellar-Conduct|Stellar[- ]Swirl|Overloaded|Superconduct|Electro-Charged|Hyperbloom|Burgeon|Bloom|Swirl|Burning|Vaporize|Melt|Aggravate|Spread)", RX_LIST = new RegExp(RX_WORD + "(?:(?:,? and |,? or |, |/)" + RX_WORD + ")*(?: [Rr]eactions?)?(?:'s|s')?(?: DMG)?(?: Bonus| dealt)?$");
+const RX_CRIT = /((?:Lunar|Stellar|Overloaded|Burning|Bloom|Hyperbloom|Burgeon|Swirl|Electro-Charged|Superconduct)[^,.]{0,40}?DMG)(?:'s|s')?(?: gains?| have| has)?(?: an?)? CRIT/i;
+const TM_MEMO = new Map();
+function tmRead(text) { let r = TM_MEMO.get(text); if (!r) TM_MEMO.set(text, r = tmRead0(text)); return r.map(b => ({ ...b })); }
+function tmRead0(text) {
   const out = [], seen = new Set();
-  const push = b => { if (b.k === "RESPEN" && b.el && out.some(o => o.k === "RESPEN" && !o.el)) return; const key = [b.k, b.v, b.to, b.el, (b.tags || []).join(), b.scale ? b.scale.stat : ""].join("|"); if (seen.has(key) || !(b.v > 0 || b.scale)) return; seen.add(key); out.push(b); };
+  const push = b => { if (b.k === "RESPEN" && b.el && out.some(o => o.k === "RESPEN" && !o.el)) return; const key = [b.k, b.v, b.to, b.el, (b.tags || []).join(), b.scale ? b.scale.stat : "", b.k === "DEFSHRED" ? b.note || "" : ""].join("|"); if (seen.has(key) || !(b.v > 0 || b.scale)) return; seen.add(key); out.push(b); };
   let prevSent = "", curSent = "";
   for (const sent of String(text || "").split(/(?<=[.!?])\s+|\n+|;\s+/)) {
     if (!sent || sent.length < 8) continue; prevSent = curSent; curSent = sent;
     let m;
-    const stackOf = (end) => { const tail = sent.slice(end, end + 160); const cap = tail.match(/up to (?:a )?max(?:imum)?(?: of)? ([\d.]+)%/i); if (cap) return { cap: +cap[1] / 100 }; const st = tail.match(/max(?:imum)?(?: of)? (\d+) stacks?|stack(?:s|ing|able)?,? up to (\d+)|up to (\d+) (?:stacks|times)|max(?:imum)? stacks?:? (\d+)/i); const n = st ? +(st[1] || st[2] || st[3] || st[4]) : 0; return n > 1 && n <= 12 ? { n } : {}; };
+    const stackOf = (end) => { const tail = sent.slice(end, end + 160); const cap = tail.match(/up to (?:a )?max(?:imum)?(?: additional)?(?: increase)?(?: of)? ([\d.]+)%/i); if (cap) return { cap: +cap[1] / 100 }; const st = tail.match(/max(?:imum)?(?: of)? (\d+) stacks?|stack(?:s|ing|able)?,? up to (\d+)|up to (\d+) (?:stacks|times)|max(?:imum)? stacks?:? (\d+)/i); const n = st ? +(st[1] || st[2] || st[3] || st[4]) : 0; return n > 1 && n <= 12 ? { n } : {}; };
     TM_RE.lastIndex = 0;
     while ((m = TM_RE.exec(sent))) {
-      let stat = m[1], v = +m[4]; const pct = !!m[5], eq = /equal/.test(m[3]), pre = sent.slice(0, m.index), clause = pre.split(/,\s|;|\band\b|\bthen\b/).pop() + stat + m[2], ctx = pre.slice(-70) + stat + m[2]; m[5] = m[6]; m[6] = m[7];
-      let full = clause; if (tmTarget(clause) === "self" && /\b(their|them|they)\b/i.test(clause)) full = tmTarget(pre) !== "self" ? pre : prevSent;
+      let stat = /CRIT DMG$/.test(m[1]) ? "CRIT DMG" : m[1], v = +m[4]; const pct = !!m[5], eq = /equal/.test(m[3]), pre = sent.slice(0, m.index), clause = pre.split(/,\s|;|\band\b|\bthen\b/).pop() + stat + m[2], ctx = pre.slice(-70) + stat + m[2]; m[5] = m[6]; m[6] = m[7];
+      let full = clause; if (/by [\d.]+%? and $/.test(pre) && tmTarget(clause) === "self") full = pre.split(/,\s|;/).pop() + stat; else if (/^The target with/.test(sent)) full = "one ally"; else if (tmTarget(clause) === "self" && /\b(their|them|they)\b/i.test(clause)) full = tmTarget(pre) !== "self" ? pre : prevSent;
       if (eq && !m[5]) continue; const plusPct = !!m[8];
       const down = /decreas|reduc|lower|shred/i.test(ctx);
-      if (/Effect $|Crowd Control $|Interruption $|Basic $/i.test(pre) || !v) continue;
+      if (/Effect $|Crowd Control $|Interruption $|Basic $|Aha's $|Charge ratio [^,]*$/i.test(pre) || !v || /Healing|\brestor/i.test(m[2]) || /^ of (?:its|their|the)[^.]{0,14}original/.test(sent.slice(TM_RE.lastIndex)) && !/Elation Skill/.test(ctx)) continue;
+      if (/Follow-up $/i.test(pre) && stat === "ATK") { if (pct && !down && /CRIT DMG[^,.]*$/.test(pre)) { push({ txt: sent.trim(), k: "CD", v: v / 100, to: tmTarget(pre.slice(-90)), tags: ["fua"] }); continue; } if (pct && !down && /DMG/.test(pre.slice(-90)) && !/CRIT DMG[^,.]*$/.test(pre)) push({ txt: sent.trim(), k: "DMG", v: v / 100, to: tmTarget(pre.slice(-90)), tags: ["fua"].concat(SRC_KEYS.filter(([n, re]) => ["basic", "skill", "ult"].includes(n) && re.test(pre.split(/,\s/).pop())).map(([n]) => n)) }); continue; }
       const b = { txt: sent.trim() };
       const el = (stat.match(new RegExp("\\b(" + TM_ELS + ")\\b")) || [])[1];
       if (/RES PEN$/.test(stat)) { if (!pct) continue; b.k = "RESPEN"; b.el = el; b.to = tmTarget(full); }
       else if (/RES$/.test(stat)) { if (!pct || !down) continue; b.k = "RESPEN"; b.el = el; b.to = "enemy"; }
-      else if (/^DMG (taken|received)$/.test(stat)) { if (!pct || down || !/enem|opponent|target/i.test(full)) continue; b.k = "VULN"; b.to = "enemy"; }
+      else if (/DMG (taken|received)$/.test(stat)) { if (!pct || down || !/enem|opponent|target/i.test(full)) continue; b.k = "VULN"; b.to = "enemy"; if (/^Elation/.test(stat)) b.tags = ["elation"]; }
+      else if (stat === "Elation") { if (!pct || down || eq || /×\s*$/.test(pre)) continue; b.k = "Elation"; if (/the (?:ability )?target's $/.test(pre)) { b.to = "one"; b.keep = true; } else { b.to = tmTarget(full); if (b.to === "one") b.keep = true; } }
       else if (stat === "DEF") { if (!pct) continue; if (down) { b.k = "DEFSHRED"; b.to = "enemy"; } else { b.k = "DEF%"; b.to = tmTarget(full); } }
       else if (/DMG/.test(stat) && !/^CRIT/.test(stat)) {
-        if (!pct || down || eq || /^Deals? /i.test(stat)) continue;
+        if (!pct || down || eq || /^Deals? /i.test(stat) || (/multiplier/.test(m[2]) && (/Elation|original|Great Boon/.test(sent) || / against /.test(m[2])))) continue;
+        if (/^ they take/.test(m[2])) { b.k = "VULN"; b.to = "enemy"; b.v = v / 100; push(b); continue; }
         b.k = "DMG"; b.el = el; const c2 = clause; if (/Vaporize|Melt|Swirl|Aggravate|Spread|Hyperbloom|Burgeon|Crystallize/i.test(c2)) b.tags0 = ["reaction"]; b.tags = SRC_KEYS.filter(([, re]) => re.test(c2)).map(([n]) => n);
-        if (/Break DMG/i.test(c2)) b.tags.push("break"); if (/Additional DMG/i.test(c2)) b.tags.push("add");
-        if (b.tags0 && !b.tags.includes("reaction")) b.tags.push("reaction"); delete b.tags0; if (!b.tags.length) b.tags = null; b.to = tmTarget(full);
+        if (/Break DMG/i.test(c2)) b.tags.push(/Super Break DMG/i.test(c2) ? "sbreak" : "break"); { const lst = (pre.slice(-170) + stat).match(RX_LIST), rx = rxCodes(lst ? lst[0] : c2).length ? rxCodes(lst ? lst[0] : c2) : rxCodes(c2); if (rx.length && /elevated/.test(m[2]) && pct) { push({ ...b, k: "RXELEV", v: v / 100, tags: rx, to: /part(?:y|ies)[^.]{0,30}members|characters affected by/i.test(sent) && !/dealt by [A-Z][a-z]+ is/.test(sent.slice(0, TM_RE.lastIndex)) ? "team" : tmTarget((pre + stat).slice(-230)) }); continue; } if (rx.length) b.tags = b.tags.filter(x => x !== "reaction").concat(rx); if (/^ taken/.test(m[2]) && /Break DMG$/.test(stat)) { b.k = "VULN"; b.to = "enemy"; b.v = v / 100; push(b); continue; } } if (/Additional DMG/i.test(c2)) b.tags.push("add");
+        if (b.tags0 && !b.tags.includes("reaction") && !b.tags.some(x => RX_ALL.has(x))) b.tags.push("reaction"); delete b.tags0; if (!b.tags.length) b.tags = null; b.to = tmTarget(full);
       }
-      else if (stat === "CRIT Rate" || stat === "CRIT DMG") { if (!pct || down) continue; b.k = stat === "CRIT Rate" ? "CR" : "CD"; if (m[5] === "CRIT DMG") b.scale = { stat: "CD", coef: v / 100, flat: m[6] ? +m[6] / (plusPct ? 100 : 1) : 0, pct: true }; else if (eq) continue; b.to = tmTarget(full); }
+      else if (stat === "CRIT Rate" || stat === "CRIT DMG") { if (!pct || down) continue; b.k = stat === "CRIT Rate" ? "CR" : "CD"; { const near = (pre + stat).match(RX_CRIT), tail = sent.slice(TM_RE.lastIndex, TM_RE.lastIndex + 60).match(/^[^,.]{0,12}\b(?:of|for|to|on)\b ([^,.]*)/), of = (pre.slice(-60) + stat + m[2]).match(/CRIT (?:DMG|Rate) (?:of|for) ([^,.]*DMG|[^,.]*reactions?)/i), rx = near ? rxCodes(near[1]) : of ? rxCodes(of[1]) : tail ? rxCodes(tail[1]) : []; if (rx.length) b.tags = rx; else if (/Follow-up ATKs?(?:'s?)? $/i.test(pre)) b.tags = ["fua"]; } if (m[5] === "CRIT DMG") b.scale = { stat: "CD", coef: v / 100, flat: m[6] ? +m[6] / (plusPct ? 100 : 1) : 0, pct: true }; else if (eq) continue; b.to = tmTarget(full); }
       else if (stat === "Elemental Mastery") { if (down) continue; if (pct && m[5]) { b.k = "EM"; b.scale = { stat: m[5] === "Elemental Mastery" ? "EM" : m[5].replace("Max ", ""), coef: v / 100, flat: 0 }; } else if (pct) continue; else b.k = "EM"; b.to = tmTarget(full); }
       else if (stat === "Energy Recharge") { if (!pct || down) continue; b.k = "ER"; b.to = tmTarget(full); }
       else { // ATK, Max HP, SPD
@@ -1653,17 +1754,202 @@ function tmRead(text) {
       const st = stackOf(TM_RE2.lastIndex); if (st.cap) b.v = st.cap; else if (st.n) { b.v *= st.n; b.note = st.n + " stacks"; }
       push(b);
     }
-    TM_RE3.lastIndex = 0; while ((m = TM_RE3.exec(sent))) push({ txt: sent.trim(), k: "DEFSHRED", v: +m[1] / 100, to: "self" });
+    TM_RE3.lastIndex = 0; while ((m = TM_RE3.exec(sent))) { const pre = sent.slice(0, m.index), b = { txt: sent.trim(), k: "DEFSHRED", v: +m[1] / 100, to: tmTarget(pre.slice(-60)) === "team" ? "team" : "self" };
+      if (/Super Break DMG[^,]*$/.test(pre)) b.tags = ["sbreak"]; else if (/Break DMG[^,]*$/.test(pre)) b.tags = ["break"]; else if (/Elation DMG/.test(pre)) b.tags = ["elation"]; else if (/During the use of Elation Skill[^,]*,\s*$/.test(pre)) b.tags = ["elskill"];
+      const st = stackOf(TM_RE3.lastIndex); if (st.n) { b.v *= st.n; b.note = st.n + " stacks"; } push(b); }
+    if ((m = sent.match(/(?:enem|target|opponent)[^.]{0,80}?\btakes?\s+([\d.]+)% (?:increased|more) DMG(?! from)/i))) push({ txt: sent.trim(), k: "VULN", v: +m[1] / 100, to: "enemy" });
+    if ((m = sent.match(/(?:receive|take)s?\s+([\d.]+)% (?:increased|more) Break DMG/i))) push({ txt: sent.trim(), k: "VULN", v: +m[1] / 100, to: /from the wearer|from this unit/.test(sent) ? "self" : "enemy", tags: ["break"] });
+    if ((m = sent.match(/Weakness Break Efficiency(?: increases)? by ([\d.]+)%/i))) push({ txt: sent.trim(), k: "BEFF", v: +m[1] / 100, to: tmTarget(sent.slice(0, m.index + 10)) });
+    if (/increas/i.test(sent) && (m = sent.match(/Break Effect(?: increases| increased| is increased| for [^.%]{0,15})? by (?:an extra )?([\d.]+)%(?! of)/))) { const st = stackOf(m.index + m[0].length), pre = sent.slice(0, m.index + 12); push({ txt: sent.trim(), k: "Break Effect", v: +m[1] / 100 * (st.n || 1), to: /all allies' Break Effect|Allies with/.test(pre) ? "team" : /ally target with/.test(pre) ? "one" : tmTarget(pre) }); }
+    if ((m = sent.match(/merrymakes?\b[^.%]*? by ([\d.]+)%/i))) push({ txt: sent.trim(), k: "MERRY", v: +m[1] / 100, to: /all ally|all allies/i.test(sent) ? "team" : "self" });
+    if ((m = sent.match(/multiplier[^.%]{0,60}? by (?:an amount equal to )?([\d.]+)% of (?:its|their) original/i)) && !/True DMG|this Elation Skill/.test(sent)) {
+      const tag = /Great Boon/.test(sent) ? "boon" : /provided by Elation Skill to all ally/.test(sent) ? "pearl" : /Elation Skill/.test(sent) ? "elskill" : null;
+      if (tag) push({ txt: sent.trim(), k: "EMUL", v: +m[1] / 100, to: tag === "elskill" ? "self" : "team", tags: [tag] }); }
     TM_RE4.lastIndex = 0; while ((m = TM_RE4.exec(sent))) push({ txt: sent.trim(), k: "DMG", v: 0, el: null, anyEl: true, to: tmTarget(sent), scale: { stat: "EM", coef: +m[1] / 100, flat: 0 } });
   }
   return out;
 }
+/* ---------- Elation (Star Rail) ----------
+   Elation DMG = 7535.107 (level 80) x multiplier x (1 + Elation) x (1 + Merrymake) x (1 + 5P / (P + 240)) x crit x DEF x RES x damage taken x toughness.
+   P = Punchline for Elation Skills, the owner's Certified Banger for every other Elation hit. DMG bonuses and ATK do not count.
+   Formula as used by the open-source Fribbels optimizer (checked Dec 2026). */
+const ELA_BASE = 7535.107, TM_AHA = "1511", TM_CB = { "1505": 600, "1502": 90, "1503": 35 };
+const TM_EDEF = { "1501": { basic: 3 }, "1503": { basic: 3 }, "1506": { basic: 3, skill: 1 }, "1310b1": { basic: 1, skill: 4 }, "1315": { basic: 3 }, "1317": { basic: 3 } }; // turns with the enhanced Basic ATK
+const tmIsEla = c => c.path === "Elation";
+const tmCB = m => Math.max(0, m.sl.cb == null || m.sl.cb === "" ? TM_CB[m.c.id] || 60 : +m.sl.cb || 0), tmMMR = m => Math.max(0, m.sl.mmr == null || m.sl.mmr === "" ? 120 : +m.sl.mmr || 0);
+const tmPL = t => Math.max(0, t.pl == null ? 30 : +t.pl || 0), plMult = p => 1 + 5 * p / (p + 240);
+function tmEnv(mem) { const l = mem.filter(Boolean), a = l.find(m => m.c.id === TM_AHA); const n = {}; for (const m of l) n[m.c.path] = (n[m.c.path] || 0) + 1; return { n, ela: n.Elation || 0, aha: !!a, aha2: !!a && a.cons >= 2 }; }
+// settle everything in a text that depends on who is in the team (number of characters on a Path, Aeon ★ Aha)
+const TM_PATHS = "Elation|Remembrance|Nihility|Erudition|Harmony|Hunt|Destruction|Preservation|Abundance";
+function tmPrep(text, env) {
+  text = String(text || ""); if (!new RegExp("(?:" + TM_PATHS + ") (?:Path )?character|Aeon ★ Aha").test(text)) return text;
+  const cnt = p => (env.n && env.n[p]) || 0;
+  if (!env.aha) text = text.replace(/When Aeon ★ Aha is on the field,[^%]*%\./g, "");
+  text = text.replace(/[^.]*if the team has (\d) or more (\w+) characters,[^%]*%\./gi, (x, n, p) => cnt(p) >= +n ? x : "");
+  text = text.replace(/(If there are other (\w+) characters aside from[^%]*%\.)\s*(Otherwise,[^%]*%\.)/g, (x, a, p, b) => cnt(p) >= 2 ? a : b);
+  text = text.replace(new RegExp("For every (?:1 )?(" + TM_PATHS + ") characters? (?:on|in) the team, (increases? [^.%]*? by )([\\d.]+)%", "g"), (x, p, a, v) => a + +(v * cnt(p)).toFixed(2) + "%");
+  const m = text.match(new RegExp("(?<![\\d.])((?:(?:≥?\\d|\\(\\d or more\\))\\/)+(?:≥?\\d|\\(\\d or more\\)))(?![\\d.%])[^.]{0,30}?(" + TM_PATHS + ")")); if (!m) return text;
+  const th = m[1].split("/").map(x => +x.match(/\d/)[0]); let i = -1; th.forEach((v, j) => { if (cnt(m[2]) >= v) i = j; });
+  return text.replace(new RegExp("(?<![\\d.])[\\d.]+%?(?:\\/[\\d.]+%?){" + (th.length - 1) + "}(?![\\d.%(/]| (?:" + TM_PATHS + "))", "g"), x => i < 0 ? (x.includes("%") ? "0%" : "0") : x.split("/")[i]);
+}
+// bonuses worked out from another stat ("for every point of SPD above 120, Elation +1%"); returns them and the text that is left
+function tmConv(text, m) {
+  const L = []; if (!/Elation|Hidden MMR|that exceeds|Break Effect|Break DMG multiplier/.test(text)) return { L, rest: text };
+  const val = (F, s) => F[s === "Max HP" ? "HP" : s] || 0, sh = (s, v) => s === "Elation" ? pc(v) : s === "SPD" ? v.toFixed(1) : n0(v);
+  const take = (re, f) => { text = text.replace(re, (...a) => { const r = f(...a); for (const b of [].concat(r)) L.push({ txt: a[0].trim(), v: 0, to: "self", ...b }); return " "; }); };
+  take(/When [^.,%]{0,40}?(SPD|DEF|ATK|Max HP) is ([\d.]+) or higher, increases this unit's Elation by ([\d.]+)%\.(?:\s*For every ([\d.]+) (?:SPD|DEF|ATK|HP) (?:exceeded|exceeding that threshold)[^%]*?Elation by ([\d.]+)%\.\s*Up to a max of ([\d.]+) excess[^.]*\.)?/g,
+    (x, s, a, b, step, per, cap) => ({ k: "Elation", scale: { fn: F => { const q = val(F, s); if (q < +a) return [0, s + " " + sh(s, q) + ", needs " + a]; const n = step ? Math.floor(Math.min(q - a, +cap) / step + 1e-9) : 0; return [b / 100 + n * (per || 0) / 100, s + " " + sh(s, q) + ": " + b + "%" + (n ? " + " + n + " × " + per + "%" : "")]; } } }));
+  take(/For every ([\d.]+)(%?)(?: point\(s\))? of [^%]{0,60}?(ATK|DEF|Max HP|SPD|Effect Hit Rate|Break Effect) that exceeds ([\d.]+)%?, ([^.%]{0,60}?)\b(Elation|CRIT DMG|CRIT Rate|ATK|DMG)(?: stat| dealt)? by ([\d.]+)%, up to (?:a )?(?:max(?:imum)?)?(?: increase)?(?: of)? ?([\d.]+)%\.?/gi,
+    (x, step, pp, s, a, who, k, per, cap) => ({ k: { "CRIT DMG": "CD", "CRIT Rate": "CR", ATK: "ATK%" }[k] || k, to: tmTarget(who), scale: { fn: F => { const q = val(F, s) * (pp ? 100 : 1), n = Math.floor(Math.max(0, q - a) / step + 1e-9); return [Math.min(cap, n * per) / 100, s + " " + (pp ? q.toFixed(1) + "%" : sh(s, q)) + ": " + n + " × " + per + "%, at most " + cap + "%"]; } } }));
+  take(/[^.]*?gains Elation equal to ([\d.]+)% of CRIT DMG\./g, (x, p) => ({ k: "Elation", scale: { fn: F => [F.CD * p / 100, p + "% × CRIT DMG " + pc(F.CD)] } }));
+  take(/(SPD|Elation)(?: stat)? (?:reaches|is greater than or equal to) ([\d.]+)%?\/([\d.]+)%?[^.]*?\b(Elation|CRIT DMG|CRIT Rate)(?: stat)? (?:increases )?by ([\d.]+)%\/([\d.]+)%/g,
+    (x, s, a, b, k, u, v) => ({ k: { "CRIT DMG": "CD", "CRIT Rate": "CR" }[k] || k, scale: { late: s === "Elation", fn: F => { const q = s === "Elation" ? F.Elation * 100 : F.SPD; return [(q >= +b ? v : q >= +a ? u : 0) / 100, s + " " + (s === "Elation" ? q.toFixed(1) + "%" : q.toFixed(1)) + " (steps at " + a + " and " + b + ")"]; } } }));
+  take(/[^.]*?increases all allies' Elation by an amount equal to ([\d.]+)% of [^.]*?Elation\./g, (x, p) => ({ k: "Elation", to: "team", scale: { late: true, fn: F => [F.Elation * p / 100, p + "% × her Elation " + pc(F.Elation)] } }));
+  const BE = "Break Effect";
+  take(/Each point of Charge increases the Break DMG multiplier by [\d.]+%[^.]*\./g, () => []);
+  take(/increases the Break DMG taken by ([\d.]+)%\. If [^.]{0,30}?ATK is higher than ([\d.]+), for every ([\d.]+) excess ATK, additionally increases this value by ([\d.]+)%, up to a max additional increase of ([\d.]+)%\./g, (x, b, a, st, per, cap) => ({ k: "VULN", to: "enemy", tags: ["break"], scale: { fn: F => { const n = Math.floor(Math.max(0, F.ATK - a) / st + 1e-9); return [(+b + Math.min(cap, n * per)) / 100, b + "% + ATK " + n0(F.ATK) + ": " + n + " × " + per + "%, at most " + cap + "%"]; } } }));
+  if (m && m.c.id === "8005") take(/[^.]*the Super Break DMG triggered by [^.]*\./g, () => []);
+  take(/For every ([\d.]+) point\(s\) of (?:SAM|this unit)'s ATK that exceeds ([\d.]+), increases this unit's Break Effect by ([\d.]+)%\.?/g, (x, st, a, per) => ({ k: BE, scale: { fn: F => { const n = Math.floor(Math.max(0, F.ATK - a) / st + 1e-9); return [n * per / 100, "ATK " + n0(F.ATK) + ": " + n + " × " + per + "%"]; } } }));
+  take(/[^.]*?increases other characters' Break Effect by an amount equal to ([\d.]+)% of [^.%]*?Break Effect plus ([\d.]+)%[^.]*\./g, (x, p, a) => ({ k: BE, to: "others", scale: { late: true, fn: F => [F[BE] * p / 100 + a / 100, p + "% × Break Effect " + pc(F[BE]) + " + " + a + "%"] } }));
+  take(/increases teammates' \(i\.e\., excluding this unit\) Break Effect by ([\d.]+)%\. If [^.]{0,40}?Break Effect is ([\d.]+)% or higher, the Break Effect increase is boosted by an additional ([\d.]+)%[^.]*\. (?:This effect can stack up to ([\d.]+) time\(s\)\.)?/g, (x, a, n, b, st) => ({ k: BE, to: "others", scale: { late: true, fn: F => [(+a + (F[BE] >= n / 100 - 1e-9 ? +b : 0)) * (st || 1) / 100, "Break Effect " + pc(F[BE]) + " (more from " + n + "%)" + (st > 1 ? ", " + st + " stacks" : "")] } }));
+  take(/Increases? this character's CRIT Rate\/CRIT DMG, by an amount equal to ([\d.]+)%\/([\d.]+)% of Break Effect, up to a max increase of ([\d.]+)%\/([\d.]+)%\./g, (x, a, b, c, d) => [{ k: "CR", scale: { late: true, fn: F => [Math.min(c / 100, F[BE] * a / 100), a + "% × Break Effect " + pc(F[BE]) + ", at most " + c + "%"] } }, { k: "CD", scale: { late: true, fn: F => [Math.min(d / 100, F[BE] * b / 100), b + "% × Break Effect " + pc(F[BE]) + ", at most " + d + "%"] } }]);
+  take(/Increases DMG dealt by this unit by an amount equal to ([\d.]+)% of Break Effect, up to a maximum DMG increase of ([\d.]+)%\./g, (x, a, c) => ({ k: "DMG", scale: { late: true, fn: F => [Math.min(c / 100, F[BE] * a / 100), a + "% × Break Effect " + pc(F[BE]) + ", at most " + c + "%"] } }));
+  take(/Increases this unit's ATK or Outgoing Healing by an amount equal to ([\d.]+)%\/[\d.]+% of Break Effect, up to a maximum increase of ([\d.]+)%\/[\d.]+% respectively\./g, (x, a, c) => ({ k: "ATK%", scale: { late: true, fn: F => [Math.min(c / 100, F[BE] * a / 100), a + "% × Break Effect " + pc(F[BE]) + ", at most " + c + "%"] } }));
+  take(/Each point of "Hidden MMR" increases CRIT Rate by ([\d.]+)%\. Once CRIT Rate reaches 100%, each additional point of "Hidden MMR" instead increases CRIT DMG by ([\d.]+)%\./g, (x, a, b) => {
+    const n = m ? tmMMR(m) : 120, need = F => Math.min(n, Math.max(0, 1 - F.CR) / (a / 100));
+    return [{ k: "CR", scale: { fn: F => [need(F) * a / 100, need(F).toFixed(0) + " of " + n + " Hidden MMR × " + a + "%"] } }, { k: "CD", scale: { fn: F => [(n - need(F)) * b / 100, (n - need(F)).toFixed(0) + " spare Hidden MMR × " + b + "%"] } }]; });
+  return { L, rest: text };
+}
+const tmTagOk = (x, h) => !x.tags || x.tags.includes("all") || x.tags.includes(h.type) || (h.type === "sbreak" && x.tags.includes("break")) || (h.tag && x.tags.includes(h.tag));
+function tmHitsEla(m, t) {
+  const hits = [], id = m.c.id, D = { basic: 1, skill: 2, ult: 1, fua: 2, talent: 1, elation: 2, ...TM_EDEF[id] }; let esk = 0;
+  m.c.kit.forEach((k, j) => {
+    if (/Technique|Innate/.test(k.t)) return; const lvl = Math.min(tmLvl(k), k.p.length), P = k.p[lvl - 1] || [], es = k.t === "Elation Skill", re = /#(\d+)\[[^\]]+\]%(?: \w+)? Elation DMG([^.#]{0,90})/g; let x, n = 0, last = 0, any = false;
+    while ((x = re.exec(k.d))) {
+      const coef = P[+x[1] - 1], tail = x[2], pre = k.d.slice(Math.max(last, x.index - 200), x.index); last = re.lastIndex;
+      if (!(coef > 0) || /^ of the corresponding/.test(tail) || /^\.? ?This Elation DMG is calculated/.test(k.d.slice(re.lastIndex, re.lastIndex + 40).trim())) continue;
+      const cm = [...pre.matchAll(/#(\d+)\[i\]\s+(?:additional |extra )?instances?(?:\(s\))?/g)].pop(); let cnt = cm ? P[+cm[1] - 1] || 1 : 1, extra = "";
+      if (/"Engagement Farming" triggered/.test(pre)) { cnt = 10; extra = ", 10 Engagement Farming"; } if (/"Fervor" consumed/.test(pre)) { cnt = 10; extra = ", 10 Fervor"; }
+      if (id === "1505" && /randomly dealt/.test(tail)) cnt = 5 + (t.enemies >= 3 ? 1 : t.enemies === 2 ? 2 : 4);
+      const tr = k.t === "Talent" ? (k.d.slice(0, x.index).replace(/Elation Skill/g, "").match(/Basic ATK|Skill|Ultimate|Follow-Up ATK/g) || []).pop() : null;
+      const ab = es ? "elation" : tr ? { "Basic ATK": "basic", Skill: "skill", Ultimate: "ult", "Follow-Up ATK": "fua" }[tr] : { "Basic ATK": "basic", Skill: "skill", Ultimate: "ult" }[k.t] || "talent";
+      const tg = /distributed evenly|split evenly/.test(tail) ? "single" : /all enem/.test(tail) ? "aoe" : /adjacent/.test(tail) ? "adj" : /attacked enem|randomly dealt/.test(tail) && !cm && cnt === 1 && !/random/.test(tail) ? "blast" : "single";
+      let def = es ? (esk ? 1 : 2) : D[ab] || 1; if (id === "1506" && k.t === "Ultimate") def = 9; if (id === "1506" && tr) def = 4;
+      hits.push({ key: "e" + j + ":" + n, name: k.n + (tr ? " (with " + ({ basic: "Basic ATK", skill: "Skill", ult: "Ultimate", fua: "Follow-up" })[ab] + (tg === "adj" ? ", adjacent" : "") + ")" : tg === "aoe" ? " (all enemies)" : cnt > 1 ? " (random hits)" : ""), kind: k.t + (extra ? extra : cnt > 1 ? ", " + cnt + " hits" : ""), type: "elation", tag: es ? "elskill" : null, el: m.c.el, tg, ela: { coef, cnt, p: es ? "pl" : "cb" }, lvl, def, plx: id === "1506" && es && m.cons >= 4 ? 6 : 1 }); n++; any = true;
+    }
+    if (es && any) esk++;
+    if (id === "1506" && k.t === "Basic ATK") { const a = k.d.match(/a total of #(\d+)\[/), b = k.d.match(/Final Hit that deals [^#]*#(\d+)\[/); if (a && b) { const up = 1 + .15 * Math.min(2, Math.floor(tmMMR(m) / 60)); hits.push({ key: "e" + j + ":bs", name: k.n + " (all bounces and the final hit)", kind: "Enhanced Basic ATK, counts as Elation DMG", type: "elation", el: m.c.el, tg: "single", ela: { coef: (P[+a[1] - 1] + P[+b[1] - 1]) * up, cnt: 1, p: "cb" }, lvl, def: 3 }); } }
+  });
+  return hits;
+}
+// hits that one Elation character adds to somebody else's attacks
+function tmHitsShared(mem, env) {
+  const yg = mem.find(m => m && m.c.id === "1502"), pe = mem.find(m => m && m.c.id === "1503"), par = (m, ty, re) => { const k = m.c.kit.find(k => k.t === ty && re.test(k.d)); if (!k) return null; const lvl = Math.min(tmLvl(k), k.p.length); return { k, lvl, P: k.p[lvl - 1] || [] }; };
+  if (yg) { const q = par(yg, "Talent", /Great Boon/), x = q && q.k.d.match(/#(\d+)\[[^\]]+\]% Elation DMG of the corresponding/); if (x) for (const m of mem) if (m) m.hits.push({ key: "boon", name: "Great Boon (from Yao Guang)", kind: "Extra hit on attacks", type: "elation", tag: "boon", el: m.c.el, tg: "single", ela: { coef: q.P[+x[1] - 1], cnt: 1, p: "cb", cb: tmCB(yg), min: yg.F.Elation }, lvl: q.lvl, def: m.i === 0 ? 4 : 2 }); }
+  if (pe) { const q = par(pe, "Elation Skill", /corresponding Type/), i = Math.min(4, env.ela) - 1;
+    if (q && i >= 0) for (const m of mem) if (m) m.hits.push({ key: "pearl", name: "Extra hit from Pearl's Elation Skill", kind: "Next attack after it", type: "elation", tag: "pearl", el: m.c.el, tg: "single", ela: { coef: q.P[i], cnt: 1, p: "pl" }, lvl: q.lvl, def: 2 });
+    const u = par(pe, "Ultimate", /This Elation DMG is calculated/), x = u && u.k.d.match(/#(\d+)\[[^\]]+\]% Ice Elation DMG/), a = mem.find(m => m && m !== pe); if (x && a) a.hits.push({ key: "pearl2", name: "Pearl's Deep Learning hit (uses this character's stats)", kind: "When Pearl uses her enhanced Basic ATK", type: "elation", el: "Ice", tg: "aoe", ela: { coef: u.P[+x[1] - 1], cnt: 1, p: "cb" }, lvl: u.lvl, def: 3 }); }
+}
+/* ---------- Genshin reactions ----------
+   Direct Lunar / Stellar hits: coefficient x ability% x stat x (1 + base bonus) x (1 + 6EM/(EM+2000) + reaction bonus) + flat, then elevation, RES and crit.
+   Reactions from the team: coefficient x 1446.85 (level 90) in place of ability x stat; several contributors count 100% / 50% / 8.3% / 8.3%.
+   Classic reactions: coefficient x 1446.85 x (1 + 16EM/(EM+2000) + bonus), no crit. None of them use DMG bonuses or enemy DEF.
+   Community-tested values (Genshin wiki, KQM, HoYoWiki; checked Dec 2026). */
+const RX_LV = 1446.85, RX_NAME = SRC_LABEL;
+const RX_DIRECT = { lc: 3, lb: 1, lcr: 1.6, ssw: 1 }, rxSSC = n => n <= 0 ? 1 : 1.4 + .05 * Math.min(12, n), rxSSCbuff = n => n <= 0 ? .2 : .28 + .01 * Math.min(12, n);
+const GI_RX = { zibai: { "Lunar Phase Shift 4-Hit Additional DMG": "lcr", "Spirit Steed's Stride 2-Hit DMG": "lcr", "Skill 2-Hit DMG": "lcr" }, flins: { "Thunderous Symphony DMG": "lc", "Thunderous Symphony Additional DMG": "lc" }, lauma: { "2-Hit Hold DMG": "lb" },
+  linnea: { "Lumi Heavy Overdrive Hammer DMG": "lcr", "Lumi Million Ton Crush DMG": "lcr" }, columbina: { "Moondew Cleanse DMG": "lb" }, nefer: { "Phantasm Performance 1-Hit DMG (Shades)": "lb", "Phantasm Performance 2-Hit DMG (Shades)": "lb", "Phantasm Performance 3-Hit DMG (Shades)": "lb" } };
+const tmRec = t => Math.min(12, Math.max(0, t.rec == null ? 6 : +t.rec || 0));
+function rxTeam(t, mem) {
+  const l = mem.filter(Boolean), els = new Set(l.map(m => m.c.el)), conv = { lc: false, lb: false, lcr: false, st: false, nojub: true };
+  for (const m of l) for (const p of m.c.pas || []) { if (/convert/i.test(p.d)) { if (/Electro-Charged/.test(p.d)) conv.lc = true; if (/\bBloom/.test(p.d)) conv.lb = true; if (/Hydro[- ]Crystallize/.test(p.d)) conv.lcr = true; } if (/^Stellar Jubilee/.test(p.n)) { if (/Superconduct/.test(p.d)) conv.ssc = true; if (/Cryo Swirl/.test(p.d)) conv.ssw = true; if (/Stellar-Conduct\/Stellar Swirl|Stellar-Conduct or Stellar Swirl/.test(p.d)) conv.ssc = conv.ssw = true; } }
+  const auto = conv.ssc && els.has("Cryo") && els.has("Electro") ? "ssc" : conv.ssw && els.has("Cryo") && els.has("Anemo") ? "ssw" : "none";
+  return { els, conv, auto, st: t.stel && t.stel !== "auto" ? t.stel : auto };
+}
+// which reaction a talent line belongs to; "alt" = the Stellar number is the second one of "a/b"
+function rxOfLabel(id, name, st) {
+  const o = GI_RX[id] && GI_RX[id][name]; if (o) return { code: o };
+  if (/Reaction DMG (?:Bonus|Increase)|DMG (?:Bonus|Increase)$/.test(name)) return null;
+  if (/Stellar-Conduct\/Stellar Swirl DMG/.test(name)) return { code: st === "ssw" ? "ssw" : "ssc", pick: st === "ssw" ? 1 : 0 };
+  if (/Electro DMG\/Stellar-Conduct DMG/.test(name)) return { code: "ssc", pick: 1, both: true };
+  if (/Stellar-Conduct DMG/.test(name)) return { code: "ssc" }; if (/Stellar Swirl DMG/.test(name)) return { code: "ssw" };
+  if (/Lunar-Charged DMG/.test(name)) return { code: "lc" }; if (/Lunar-Bloom DMG/.test(name)) return { code: "lb" }; if (/Lunar-Crystallize DMG/.test(name)) return { code: "lcr" };
+  return null;
+}
+const rxStem = n => n.replace(/(?:Stellar-Conduct|Stellar Swirl|Cryo|Electro|Anemo|\/)\s?/g, "").replace(/\s?DMG/g, "").trim();
+// base DMG increases from passives ("every 100 ATK ... increases the Base Stellar-Conduct DMG by 0.7%")
+function tmConvGi(text) {
+  const L = []; if (!/base[^.]{0,40}DMG|DMG[^.]{0,20}base/i.test(text) || !/Lunar|Stellar/.test(text)) return { L, rest: text };
+  const all = rxCodes(text.replace(/Superconduct|Cryo Swirl|Electro-Charged|(?<!Lunar-)Bloom reaction|Hydro[- ]Crystallize/g, "")).filter(c => RX_DIRECT[c] || c === "ssc"); let rest = text;
+  for (const q of text.split(/(?<=\.)\s+(?=[A-Z·])|\n+/)) {
+    if (!/base/i.test(q) || !/DMG/.test(q)) continue;
+    const a = q.match(/every (?:point of |([\d,]+) (?:points? of )?)(?:[\w•']+ )?(ATK|DEF|Max HP|Elemental Mastery)/i), v = [...q.matchAll(/by ([\d.]+)%/g)].pop(); if (!a || !v) continue;
+    const near = rxCodes(q.replace(/Superconduct|Cryo Swirl|Electro-Charged|(?<!Lunar-)Bloom reaction|Hydro[- ]Crystallize/g, "")).filter(c => RX_DIRECT[c] || c === "ssc"), tags = near.length ? near : all; if (!tags.length) continue;
+    const cap = +(((q + text.slice(text.indexOf(q) + q.length, text.indexOf(q) + q.length + 260)).match(/max(?:imum)?(?: increase)?(?: of)? ([\d.]+)%/i) || [])[1] || 14), step = +(a[1] || "1").replace(/,/g, ""), k = { "Elemental Mastery": "EM", "Max HP": "HP" }[a[2]] || a[2], per = +v[1];
+    L.push({ txt: q.trim(), k: "RXBASE", v: 0, to: "team", tags, scale: { fn: F => [Math.min(cap, (F[k] || 0) / step * per) / 100, a[2] + " " + n0(F[k] || 0) + ": " + per + "% per " + (step === 1 ? "point" : n0(step)) + ", at most " + cap + "%"] } });
+    rest = rest.replace(q, " ");
+  }
+  return { L, rest };
+}
+// hits that come from the team's reactions themselves
+function tmHitsRx(mem, t, R) {
+  const l = mem.filter(Boolean), q = (t.dur || 20) / 20, by = el => l.filter(m => m.c.el === el), top = a => a.slice().sort((x, y) => y.F.EM - x.F.EM)[0], put = (m, code, coef, el, times, mode, name, kind) => m.hits.push({ key: "rx:" + code + ":" + coef, name, kind, type: "reaction", tag: code, el, tg: "single", terms: [], rx: { code, mode, coef, w: 1 }, lvl: 0, def: Math.round(times * q) }), E = R.els, has = (...x) => x.every(e => E.has(e));
+  const shared = (els, code, coef, el, times, name) => { for (const m of l) if (els.includes(m.c.el)) put(m, code, coef, el, times, "level", name, "Team reaction, shared by everyone who applies the elements"); };
+  const classic = (m, code, coef, el, times) => m && put(m, code, coef, el, times, "classic", RX_NAME[code] + (code === "sw" ? " (" + el + ")" : ""), "Reaction");
+  if (has("Hydro", "Electro") && !has("Dendro")) R.conv.lc ? shared(["Hydro", "Electro"], "lc", 1.8, "Electro", 6, "Lunar-Charged lightning") : classic(top(by("Hydro").concat(by("Electro"))), "ec", 2, "Electro", 6);
+  if (has("Hydro", "Dendro") && !R.conv.lb) E.has("Electro") ? classic(top(by("Electro")), "hb", 3, "Dendro", 10) : E.has("Pyro") ? classic(top(by("Pyro")), "bg", 3, "Dendro", 5) : classic(top(by("Hydro").concat(by("Dendro"))), "bl", 2, "Dendro", 8);
+  if (has("Hydro", "Geo") && R.conv.lcr) shared(["Hydro", "Geo"], "lcr", .96, "Geo", 3, "Lunar-Crystallize Moondrifts");
+  if (has("Pyro", "Electro")) classic(top(by("Pyro").concat(by("Electro"))), "ov", 2.75, "Pyro", 4);
+  if (has("Cryo", "Electro") && R.st !== "ssc") classic(top(by("Cryo").concat(by("Electro"))), "sc", 1.5, "Cryo", 2);
+  if (R.st === "ssw") { shared(["Cryo", "Anemo"], "ssw", .75, "Anemo", 4, "Stellar Swirl, first hit"); shared(["Cryo", "Anemo"], "ssw", 3, "Cryo", 2, "Stellar Vortex explosion (level 2)"); }
+  const sw = ["Pyro", "Hydro", "Electro", "Cryo"].filter(e => E.has(e) && !(e === "Cryo" && R.st === "ssw")); if (sw.length) by("Anemo").forEach(m => classic(m, "sw", .6, sw[0], 5));
+}
+/* ---------- Break and Super Break (Star Rail) ----------
+   Break = 3767.5533 x element x (0.5 + toughness / 40) x (1 + Break Effect); Super Break = 376.75533 x toughness removed x (1 + Break Effect) x its own multiplier.
+   Toughness is counted so that a normal Basic ATK removes 10. No crit and no DMG bonuses. Same formulas as the Fribbels optimizer (checked Dec 2026). */
+const BRK_LV = 3767.5533, BRK_EL = { Physical: 2, Fire: 2, Wind: 1.5, Ice: 1, Lightning: 1, Quantum: .5, Imaginary: .5 };
+const tmTough = t => Math.max(10, t.tough == null ? 120 : +t.tough || 120), tmShare = t => t.broken ? 1 : Math.min(1, Math.max(0, (t.bshare == null ? 50 : +t.bshare) / 100));
+const TM_TGH = { "1310b1": { basic: [10, 15], skill: [20, 30] }, "1315": { basic: [10, 50] }, "1317": { basic: [10, 29] }, "1301": { basic: [10, 30] }, "1214": { ult: [40] }, "1308": { ult: [35] }, "1014": { ult: [40] } };
+function tmToughOf(id, type, tg, nth) { const o = TM_TGH[id] && TM_TGH[id][type]; if (o) return o[Math.min(nth, o.length - 1)]; return type === "basic" ? 10 : type === "skill" ? (tg === "aoe" ? 10 : 20) : type === "ult" ? (tg === "aoe" ? 20 : 30) : type === "fua" ? 10 : 0; }
+function tmBreakBuffs(m, t) {
+  const id = m.c.id, L = [], add = (v, to, txt, label, fn) => L.push({ k: "SBRK", v, to, txt, label, id: id + "|sbrk" + L.length, i: m.i, kind: "kit", scale: fn ? { fn, late: true } : undefined });
+  if (id === "8005") add([1.6, 1.5, 1.4, 1.3, 1.2][Math.min(5, t.enemies) - 1], "team", "Backup Dancer turns the toughness removed from a broken enemy into Super Break DMG. The trace “Dance With the One” makes it 20–60% stronger, most against a single enemy.", "Ultimate: Backup Dancer");
+  if (id === "1225") add(1, "team", "While Fugue is on the field, attacks on a broken enemy also deal 100% Super Break DMG.", "Talent");
+  if (id === "1321") add(.6, "team", "Dance Partners' attacks on a broken enemy also deal 60% Super Break DMG. Switch it off if your main attacker is not a Dance Partner.", "Talent: Dance Partner");
+  if (id === "1317") add(.6, "self", "In Sealform, the enhanced Basic ATK deals 60% Super Break DMG to broken enemies.", "Trace: Sea Echo");
+  if (id === "1310b1") add(0, "self", "In Complete Combustion, attacks on a broken enemy deal 100% Super Break DMG from 150% Break Effect and 150% from 300%.", "Trace: Module β", F => { const b = F["Break Effect"]; return [b >= 3 ? 1.5 : b >= 1.5 ? 1 : 0, "Break Effect " + pc(b) + " (steps at 150% and 300%)"]; });
+  return L;
+}
+function tmHitsBreak(mem, t) {
+  const l = mem.filter(Boolean), wants = m => (m.c.weights || {})["Break Effect"] > 0 || m.F["Break Effect"] >= .6, best = l.filter(wants).sort((a, b) => b.F["Break Effect"] - a.F["Break Effect"])[0], T = tmTough(t);
+  const put = (m, key, name, kind, mul, def, tg, T2) => m.hits.push({ key: "b:" + key, name, kind, type: "break", el: m.c.el, tg: tg || "single", terms: [], brk: { mul, tough: T2 || T }, lvl: 0, def });
+  for (const m of l) { if (!wants(m)) continue; const id = m.c.id;
+    put(m, "wb", "Weakness Break (" + m.c.el + ")", "When this character breaks the enemy", 1, m === best ? 1 : 0);
+    if (id === "1303") put(m, "rm", "Break DMG when an ally breaks an enemy", "Talent", 1.2, 1);
+    if (id === "1315") put(m, "bh", "Break DMG on a broken target (3 Pocket Trickshots)", "Talent, enhanced Basic ATK", 1.7, 3, "single", Math.min(160, T));
+    if (id === "1317") put(m, "rp", "Break DMG with the third hit (1 Charge)", "Talent, enhanced Basic ATK", 1.1, 3, "aoe"); }
+}
+/* ---------- turns taken from the Speed & turns simulator ---------- */
+function tmTurns(t, mem, bump) {
+  const st = spdState(), used = {}, keys = {};
+  const ms = mem.map((m, i) => { if (!m) return null; const j = st.members.findIndex((x, n) => x.id === m.c.id && !used[n]); let r = null; if (j >= 0) { used[j] = 1; r = { ...spdMember(st.members[j]) }; } keys[i] = j >= 0 ? "m" + j : "t" + i;
+    if (!r) r = { name: m.name, base: m.base.SPD, final: m.F.SPD, ela: tmIsEla(m.c), el: m.c.el, team: 0, startAdv: 0, P: null }; r.fromSpd = j >= 0; if (bump && bump.i === i && bump.s === "SPD" && j >= 0) r.final += bump.v; return { key: keys[i], i, r }; }).filter(Boolean);
+  const cyc = Math.min(6, Math.max(1, +t.cyc || 4)), sim = spdSim({ ...st, cycles: cyc, aha: true, enemy: { on: false } }, ms), n = {}, cnt = k => sim.log.filter(a => a.key === k && a.cyc < cyc).length;
+  for (const x of ms) n[x.i] = cnt(x.key);
+  return { cyc, T: 150 + 100 * (cyc - 1), n, aha: ms.some(x => x.r.ela) ? cnt("aha") : 0, all: ms.reduce((a, x) => a + n[x.i], 0), size: ms.length, from: Object.fromEntries(ms.map(x => [x.i, x.r.fromSpd])), spd: Object.fromEntries(ms.map(x => [x.i, x.r.final])) };
+}
+const TM_REF = { "1310b1": 5, "1317": 5 };
+function tmScaleTimes(h, m, tt) { // default counts are written for about three turns each (more for a few characters)
+  const own = tt.n[m.i] / (TM_REF[m.c.id] || 3), all = tt.all / (3 * tt.size), k = h.tag === "elskill" || h.key === "pearl" ? tt.aha / 2 : h.type === "fua" || h.key === "boon" || (h.type === "break" && h.key === "b:rm") ? all : own;
+  return h.key === "b:sb" ? 1 : h.key === "b:wb" ? h.def * Math.max(1, Math.round(tt.cyc / 3)) : Math.round(h.def * k * 10) / 10;
+}
 function tmLvl(k) { return k.m >= 15 ? 10 : k.m >= 10 ? 6 : 1; }
 // every piece of text a member brings, with a short label
-function tmTexts(m) {
+function tmTexts(m, env) {
   const g = m.g, c = m.c, T = [];
   if (g === "hsr") {
-    c.kit.forEach((k, j) => { if (k.t !== "Technique") T.push(["k" + j, k.t + ": " + k.n, hsrText(k.d, k.p[Math.min(tmLvl(k), k.p.length) - 1]), "kit"]); });
+    c.kit.forEach((k, j) => { if (k.t === "Technique") return; if (k.t === "Innate Trace") { if (env.aha) T.push(["k" + j, "With Aeon ★ Aha: " + k.n, hsrText(k.d, k.p[env.aha2 && k.p.length > 1 ? 1 : 0]), "kit"]); return; } T.push(["k" + j, k.t + ": " + k.n, hsrText(k.d, k.p[Math.min(tmLvl(k), k.p.length) - 1]), "kit"]); });
+    (c.tr || []).forEach((e, j) => T.push(["t" + j, "Trace: " + e.n, hsrText(e.d, e.p), "kit"]));
     (c.eid || []).slice(0, m.cons).forEach((e, j) => T.push(["e" + j, "Eidolon " + (j + 1) + ": " + e.n, hsrText(e.d), "kit"]));
     if (m.w) T.push(["w", "Light cone: " + m.w.name + " (S" + m.rank + ")", hsrText(m.w.d, (m.w.p || [])[Math.min(m.rank, (m.w.p || []).length) - 1]), "gear"]);
     for (const s of m.sets) { const d = S.data.hsr.sets[s.name]; if (!d) continue; if (s.planar) { let t = d.d[0] || ""; if (parseSet2(g, s.name)) t = t.replace(/^[^.]*\.\s*/, ""); T.push(["s" + d.id, "Planar set: " + s.name, t, "gear"]); } else if (s.n >= 4 && d.d[1]) T.push(["s" + d.id, "4-piece " + s.name, d.d[1], "gear"]); }
@@ -1681,10 +1967,14 @@ function tmLabelBuffs(m) {
     const [name, tpl] = lab.split("|"); if (!tpl || /Duration|Interval|Healing|SPD/.test(name)) return;
     const sm = /^ATK (Increase|Bonus)$/.test(name) && tpl.match(/^\{(param\d+):[A-Z0-9]+\}\s*(Max HP|DEF|Elemental Mastery)$/);
     if (sm && t.p[sm[1]]) { const a = t.p[sm[1]], cv = a[Math.min(lvl, a.length) - 1]; out.push({ txt: t.n + " — " + name + ": " + giLabel(lab, t.p, lvl)[1] + " (talent level " + lvl + ")", id: "l" + ti + "_" + li, label: t.t + ": " + t.n, k: "ATK", v: 0, to: "self", scale: { stat: sm[2] === "Elemental Mastery" ? "EM" : sm[2].replace("Max ", ""), coef: cv, flat: 0 } }); return; }
+    const fm = /DMG (?:Bonus|Increase)$/.test(name) && !/per /i.test(tpl) && tpl.match(/^\{(param\d+):[A-Z0-9]+\}\s*(ATK|Max HP|DEF|Elemental Mastery)$/);
+    if (fm && t.p[fm[1]] && rxCodes(name).length) { const a = t.p[fm[1]], cv = a[Math.min(lvl, a.length) - 1], k = fm[2] === "Elemental Mastery" ? "EM" : fm[2].replace("Max ", ""); if (cv * 1000 < 1 || (k === "ATK" && cv < .01)) out.push({ txt: t.n + " — " + name + ": " + giLabel(lab, t.p, lvl)[1], id: "l" + ti + "_" + li, label: t.t + ": " + t.n, k: "DMG", v: 0, to: "team", tags: rxCodes(name), scale: { stat: k, coef: cv, flat: 0 } }); else out.push({ txt: t.n + " — " + name + ": " + giLabel(lab, t.p, lvl)[1] + ". Added on top of each hit (talent level " + lvl + ").", id: "l" + ti + "_" + li, label: t.t + ": " + t.n, k: "RXFLAT", v: 0, to: "team", tags: rxCodes(name), scale: { stat: k, coef: cv, flat: 0 } }); return; }
     const pm = tpl.match(/^\{(param\d+):([A-Z0-9]+)\}$/); if (!pm) return; const arr = t.p[pm[1]]; if (!arr) return; const v = arr[Math.min(lvl, arr.length) - 1], isP = /P$/.test(pm[2]);
     const b = { txt: t.n + " — " + name + ": " + giLabel(lab, t.p, lvl)[1] + " (talent level " + lvl + ")", id: "l" + ti + "_" + li, label: t.t + ": " + t.n };
     const el = (name.match(new RegExp("\\b(" + TM_ELS + ")\\b")) || [])[1];
-    if (/RES Decrease$/.test(name) && isP) Object.assign(b, { k: "RESPEN", v, el, to: "enemy" });
+    const rxn = name.match(/^(?:.* )?((?:Lunar|Stellar)[\w-]*(?: Glimmer| Swirl)?)(?: Reaction)? DMG (?:Bonus|Increase)$/);
+    if (rxn && isP) Object.assign(b, { k: "DMG", v, to: "team", tags: rxCodes(rxn[1] === "Lunar" ? "Lunar Reaction" : rxn[1]) });
+    else if (/RES Decrease$/.test(name) && isP) Object.assign(b, { k: "RESPEN", v, el, to: "enemy" });
     else if (/^ATK Bonus Ratio$/.test(name) && isP) Object.assign(b, { k: "ATK", v: 0, to: "team", scale: { stat: "baseATK", coef: v, flat: 0 } });
     else if (false) {}
     else if (/^Elemental Mastery Bonus$/.test(name) && !isP) Object.assign(b, { k: "EM", v, to: "team" });
@@ -1698,59 +1988,76 @@ function tmLabelBuffs(m) {
 }
 const TM_RESO = { Pyro: [{ k: "ATK%", v: .25 }], Hydro: [{ k: "HP%", v: .25 }], Cryo: [{ k: "CR", v: .15, note: "only against enemies affected by Cryo" }], Geo: [{ k: "DMG", v: .15, note: "while shielded" }], Dendro: [{ k: "EM", v: 50 }] };
 function tmBuffs(g, t, mem) {
-  const list = [];
+  const list = [], env = tmEnv(mem), RT = g === "gi" ? rxTeam(t, mem) : null;
   for (const m of mem) { if (!m) continue;
-    for (const [sid, label, text, kind] of tmTexts(m)) tmRead(text).forEach((b, n) => { if (b.to === "first") b.to = "one"; else if (kind === "gear" && b.to === "one") b.to = "self"; list.push({ ...b, id: m.c.id + "|" + sid + "|" + b.k + n, i: m.i, label, kind }); });
+    for (const [sid, label, text0, kind] of tmTexts(m, env)) {
+      const cv = g === "hsr" ? tmConv(tmPrep(text0, env), m) : tmConvGi(text0);
+      cv.L.forEach((b, n) => list.push({ ...b, id: m.c.id + "|" + sid + "|c" + b.k + n, i: m.i, label, kind }));
+      tmRead(cv.rest).forEach((b, n) => { if (b.to === "first") b.to = "one"; else if (kind === "gear" && b.to === "one" && !b.keep) b.to = "self"; if (!tmIsEla(m.c) && (b.k === "Elation" && b.to === "self")) return; list.push({ ...b, id: m.c.id + "|" + sid + "|" + b.k + n, i: m.i, label, kind }); }); }
     if (g === "gi") for (const b of tmLabelBuffs(m)) list.push({ ...b, id: m.c.id + "|" + b.id, i: m.i, kind: "kit" });
+    else list.push(...tmBreakBuffs(m, t));
   }
+  if (RT && RT.st === "ssc") { const n = tmRec(t), v = rxSSCbuff(n), txt = "The Polestar Field from Stellar-Conduct raises Cryo and Electro DMG by 20–40% depending on how many Cryo and Electro hits it recorded (set to " + n + ") and lowers Physical RES by 40%."; list.push({ k: "DMG", el: "Cryo", v, to: "team", id: "ssc|c", i: -1, label: "Stellar-Conduct field", txt, kind: "team" }, { k: "DMG", el: "Electro", v, to: "team", id: "ssc|e", i: -1, label: "Stellar-Conduct field", txt, kind: "team" }, { k: "RESPEN", el: "Physical", v: .4, to: "enemy", id: "ssc|p", i: -1, label: "Stellar-Conduct field", txt, kind: "team" }); }
   if (g === "gi" && mem.filter(Boolean).length === 4) { const n = {}; for (const m of mem) n[m.c.el] = (n[m.c.el] || 0) + 1; for (const [el, k] of Object.entries(n)) if (k >= 2 && TM_RESO[el]) TM_RESO[el].forEach((b, j) => list.push({ ...b, id: "reso|" + el + j, i: -1, label: "Elemental resonance: two " + el + " characters", txt: "Two " + el + " characters in a team of four give everyone this bonus.", to: "team", kind: "team" })); }
   t.custom.forEach((b, j) => list.push({ k: b.k, v: +b.v || 0, to: b.to, id: "custom|" + j, i: -1, label: "Added by you", txt: "A buff you added by hand.", kind: "custom", cj: j }));
-  for (const b of list) { const o = t.buffs[b.id] || {}; b.on = o.on == null ? true : !!o.on; b.up = o.up == null ? 1 : o.up; if (o.v != null && !b.scale) { b.auto = b.v; b.v = o.v; b.edited = true; } b.tgt = o.tgt == null ? (b.i === 0 ? 0 : 0) : o.tgt; }
+  for (const b of list) { const o = t.buffs[b.id] || {}; b.on = o.on == null ? true : !!o.on; b.up = o.up == null ? 1 : o.up; if (o.v != null && !b.scale) { b.auto = b.v; b.v = o.v; b.edited = true; } b.tgt = o.tgt == null ? (b.i === 0 && mem[1] && /other ally|excluding this unit|Emanator of Elation/.test(b.txt || "") ? 1 : 0) : o.tgt; }
   return list;
 }
 function tmApplies(b, i) { return b.to === "self" ? b.i === i : b.to === "others" ? b.i !== i : b.to === "one" ? b.tgt === i : true; }
 
 /* ---------- abilities that deal damage ---------- */
 function tmHitsHsr(m) {
-  const hits = [], seenType = {}, sup = !TM_DMG_PATHS.has(m.c.path);
-  m.c.kit.forEach((k, j) => {
+  const hits = [], seenType = {}, sup = !TM_DMG_PATHS.has(m.c.path), enh = TM_EDEF[m.c.id], firstBasic = enh ? m.c.kit.findIndex(k => k.t === "Basic ATK") : -1, firstSkill = m.c.id === "1310b1" ? m.c.kit.findIndex(k => k.t === "Skill") : -1, nth = {};
+  m.c.kit.forEach((k, j) => { if (m.c.id === "1506" && /a total of #/.test(k.d)) return;
     const type0 = k.t === "Basic ATK" ? "basic" : k.t === "Skill" || k.t === "Memosprite Skill" ? "skill" : k.t === "Ultimate" ? "ult" : k.t === "Elation Skill" ? "elation" : /Talent/.test(k.t) ? (/follow-up/i.test(k.d) ? "fua" : "talent") : null; if (!type0) return;
-    const lvl = Math.min(tmLvl(k), k.p.length), P = k.p[lvl - 1] || [], re = /(Additional |Break |Super Break |True )?DMG equal to #(\d+)\[[^\]]+\]%\s+of\s+([^,#\n]{0,40}?)(ATK|Max HP|HP|DEF)([^.#\n]{0,70})/g; let x, n = 0;
+    const lvl = Math.min(tmLvl(k), k.p.length), P = k.p[lvl - 1] || [], kn = nth[type0] = nth[type0] == null ? 0 : nth[type0] + 1; let tn = 0;
+    const tough = (tg, ty) => ty !== type0 ? 0 : tg === "adj" ? tmToughOf(m.c.id, type0, "single", kn) / 2 : tn++ ? 0 : tmToughOf(m.c.id, type0, tg, kn), usual = j !== firstBasic && j !== firstSkill;
+    { const re2 = /DMG equal to \(#(\d+)\[[^\]]+\] × (Break Effect|Elation) \+ #(\d+)\[[^\]]+\]%\) of [^.]{0,30}?ATK([^.#\n]{0,60})/g; let y, q = 0; const cap = (k.d.match(/Break Effect taken into the calculation is capped at #(\d+)\[/) || [])[1];
+      while ((y = re2.exec(k.d))) { const tg = /all enem/.test(y[4]) ? "aoe" : /adjacent/.test(y[4]) ? "adj" : "single", d0 = enh && enh[type0] ? enh[type0] : { basic: 1, skill: 2, ult: 1 }[type0] || 0; hits.push({ key: j + ":f" + q++, name: k.n + (tg === "adj" ? " (adjacent enemies)" : tg === "aoe" ? " (all enemies)" : ""), kind: k.t, type: type0, el: m.c.el, tg, terms: [{ stat: "ATK", coef: P[+y[3] - 1], per: { stat: y[2], k: P[+y[1] - 1], cap: cap ? P[+cap - 1] : 99 } }], lvl, def: d0, tough: tough(tg, type0) }); seenType[k.t + 0] = 1; } }
+    if (m.c.id === "1317" && /minor Imaginary DMG/.test(k.d)) hits.push({ key: j + ":r", name: k.n, kind: "Enhanced Basic ATK", type: "basic", el: m.c.el, tg: "single", terms: [{ stat: "ATK", coef: 2 }], lvl, def: 3, tough: 29 });
+    const re = /(Additional |Break |Super Break |True )?DMG equal to #(\d+)\[[^\]]+\]%\s+of\s+([^,#\n]{0,40}?)(ATK|Max HP|HP|DEF)([^.#\n]{0,70})/g; let x, n = 0;
     while ((x = re.exec(k.d))) {
       if (/Break|True/.test(x[1] || "")) continue; const coef = P[+x[2] - 1]; if (!(coef > 0)) continue;
       const tail = x[5] || "", sent = k.d.slice(Math.max(0, k.d.lastIndexOf(".", x.index) + 1), x.index + x[0].length);
       const tg = /all enem|all opponents|all targets/i.test(tail) ? "aoe" : /adjacent/i.test(tail) ? "adj" : "single";
       const type = /\bDoT\b|at the start of (?:each|the|their|its) turn/i.test(sent) ? "dot" : x[1] ? "add" : type0;
-      const first = !seenType[k.t + n]; seenType[k.t + n] = 1;
-      const def = !first ? 0 : type === "dot" ? 3 : sup ? ({ basic: 2, skill: 1, ult: 1 }[type] || 0) : ({ basic: 1, skill: k.t === "Memosprite Skill" ? 3 : 2, ult: 1, fua: 2, talent: 1, elation: 1, add: 0 }[type] || 0);
-      hits.push({ key: j + ":" + n, name: k.n + (tg === "adj" ? " (adjacent enemies)" : tg === "aoe" ? " (all enemies)" : n ? " (extra hit)" : ""), kind: k.t, type, el: m.c.el, tg, terms: [{ stat: x[4].replace("Max ", ""), coef }], lvl, def }); n++;
+      const first = usual && !seenType[k.t + n]; if (usual) seenType[k.t + n] = 1;
+      const def = !first ? 0 : type === "dot" ? 3 : enh && enh[type] ? enh[type] : sup ? ({ basic: 2, skill: 1, ult: 1 }[type] || 0) : ({ basic: 1, skill: k.t === "Memosprite Skill" ? 3 : 2, ult: 1, fua: 2, talent: 1, elation: 1, add: 0 }[type] || 0);
+      hits.push({ key: j + ":" + n, name: k.n + (tg === "adj" ? " (adjacent enemies)" : tg === "aoe" ? " (all enemies)" : n ? " (extra hit)" : ""), kind: k.t, type, el: m.c.el, tg, terms: [{ stat: x[4].replace("Max ", ""), coef }], lvl, def, tough: tough(tg, type) }); n++;
     }
   });
   return hits;
 }
-function tmHitsGi(m) {
+function tmHitsGi(m, R) {
   const c = m.c, hits = [], lvl = m.sl.tl || 9, main = m.i === 0;
   const src = defaultSource("gi", c), gob = (c.build && c.build.goblet) || [];
   const infused = m.sl.infuse == null ? (c.wt === "Catalyst" || (["normal", "charged", "plunge", "all"].includes(src) && gob.some(s => s.startsWith(c.el)) && main)) : !!m.sl.infuse; m.infused = infused;
   const bad = /Bonus|Increase|Decrease|Interval|Conversion|Consumption|Healing|Shield|Absorption|Stamina|Duration|Cost|Regeneration|Low\/High|^CD/;
-  c.tal.forEach((t, ti) => { const kind = t.t === "Normal Attack" ? "na" : t.t === "Elemental Skill" ? "skill" : t.t === "Elemental Burst" ? "burst" : null; if (!kind) return; let firstDone = false;
+  c.tal.forEach((t, ti) => { const kind = t.t === "Normal Attack" ? "na" : t.t === "Elemental Skill" ? "skill" : t.t === "Elemental Burst" ? "burst" : null; if (!kind) return; let firstDone = false; const stellarStems = new Set((t.lab || []).map(l => l.split("|")[0]).filter(n => /Stellar/.test(n) && !/Bonus|Increase/.test(n)).map(rxStem));
     (t.lab || []).forEach((lab, li) => {
-      const [name, tpl0] = lab.split("|"); if (!tpl0 || !(/DMG|Damage|^DoT$/.test(name)) || bad.test(name) || /per |Stack|each|Point|Energy/i.test(tpl0)) return;
-      let tpl = tpl0, outer = 1; const om = tpl.match(/^\((.*)\)\s*[×*x]\s*(\d+)$/); if (om) { tpl = om[1]; outer = +om[2]; }
+      const [name, tpl0] = lab.split("|"), rx = rxOfLabel(c.id, name, R.st); if (!tpl0 || !(/DMG|Damage|^DoT$/.test(name)) || bad.test(name) || (/per |Stack|each|Point|Energy/i.test(tpl0) && !(rx && /Per Verdant Dew/.test(tpl0)))) return;
+      if (rx) { const one = tpl => { let o = 1; const om = tpl.match(/[×*x]\s*(\d+)\s*$/); if (om) { o = +om[1]; tpl = tpl.slice(0, om.index); } if (/Per Verdant Dew/.test(tpl)) o = 3; const out = [];
+          for (const part of tpl.split("+")) { const pm = part.match(/\{(param\d+):[A-Z0-9]+\}\s*(Max HP|HP|DEF|ATK|Elemental Mastery)?/); if (!pm || !t.p[pm[1]]) continue; const arr = t.p[pm[1]], cf = arr[Math.min(lvl, arr.length) - 1] * o; if (cf > 0) out.push({ stat: pm[2] === "Elemental Mastery" ? "EM" : (pm[2] || "ATK").replace("Max ", ""), coef: cf }); } const last = (tpl.match(/\}\s*(Max HP|DEF|ATK|Elemental Mastery)\s*$/) || [])[1]; if (last) for (const x of out) if (out.length > 1 && x.stat === "ATK" && !/\} ATK/.test(tpl)) x.stat = last === "Elemental Mastery" ? "EM" : last.replace("Max ", ""); return out; };
+        const parts = tpl0.split("/"), terms = one(rx.pick != null && parts.length > 1 ? parts[rx.pick] : tpl0), stel = rx.code === "ssc" || rx.code === "ssw", live = !stel || R.st === rx.code;
+        if (terms.length) hits.push({ key: ti + ":" + li + ":rx", name: name.replace("Electro DMG/", "").replace("Stellar-Conduct/Stellar Swirl", RX_NAME[rx.code]).replace(/ DMG$/, ""), kind: t.t + " · " + t.n, type: "reaction", tag: rx.code, el: c.el, tg: "single", terms, rx: { code: rx.code, mode: "direct", coef: rx.code === "ssc" ? rxSSC(R.rec) : RX_DIRECT[rx.code], w: 1 }, lvl, def: !live || (c.id === "columbina" && main && !(R.conv.lb && R.els.has("Dendro"))) ? 0 : c.id === "columbina" && kind === "skill" ? (rx.code === (R.conv.pref || "lc") ? 3 : 0) : kind === "burst" ? 1 : main ? (/\d-Hit/.test(name) ? 3 : 2) : 3 });
+        if (!rx.both) return; }
+      const alt = !rx && stellarStems.size && R.st !== "none" && stellarStems.has(rxStem(name)), sp = alt && c.id === "anastasya" ? (tpl0.match(/×\s*(\d+)/) || [0, 1])[1] : 0;
+      let tpl = tpl0, outer = alt && sp > 1 ? (sp - 1) / sp : 1; const om = tpl.match(/^\((.*)\)\s*[×*x]\s*(\d+)$/); if (om) { tpl = om[1]; outer *= +om[2]; }
       if (tpl.includes("/")) { const parts = tpl.split("/"); const suf = (parts[parts.length - 1].match(/\}\s*(Max HP|DEF|ATK|Elemental Mastery)/) || [])[1]; tpl = parts[0] + (suf && !/\}\s*[A-Z]/.test(parts[0]) ? " " + suf : ""); }
       const terms = []; for (const part of tpl.split("+")) { const pm = part.match(/\{(param\d+):[A-Z0-9]+\}\s*(Max HP|HP|DEF|ATK|Elemental Mastery)?[^×*]*?(?:[×*]\s*(\d+))?\s*$/); if (!pm) continue; const arr = t.p[pm[1]]; if (!arr) continue; const coef = arr[Math.min(lvl, arr.length) - 1] * (pm[3] ? +pm[3] : 1) * outer; if (!(coef > 0) || coef > 60) continue; terms.push({ stat: pm[2] === "Elemental Mastery" ? "EM" : (pm[2] || "ATK").replace("Max ", ""), coef }); }
       if (!terms.length) return;
       const type = kind === "na" ? (/Charged|Aimed/.test(name) ? "charged" : /Plunge/.test(name) ? "plunge" : "normal") : kind;
       const isN = type === "normal" && /Hit/.test(name);
-      const def = kind === "na" ? (main && isN ? 3 : 0) : firstDone ? 0 : (main && kind === "skill" ? 2 : 1); if (kind !== "na") firstDone = true;
+      const def = kind === "na" ? (main && isN ? 3 : 0) : firstDone ? 0 : (main && kind === "skill" ? 2 : 1); if (kind !== "na") firstDone = true; if (alt && !(sp > 1)) return;
       hits.push({ key: ti + ":" + li, name: name.replace(/ DMG$/, "").replace(/^Skill$/, kind === "burst" ? "Burst hit" : "Skill hit").replace(/^Low HP Skill$/, "Burst hit at low HP"), kind: t.t + " · " + t.n, type, el: kind === "na" && !infused ? "Physical" : c.el, tg: "single", terms, lvl, def });
     }); });
+  if (c.id === "ineffa") hits.push({ key: "p:lc", name: "Birgitta's extra attack", kind: "Passive · Overclocking Circuit", type: "reaction", tag: "lc", el: "Electro", tg: "single", terms: [{ stat: "ATK", coef: .65 }], rx: { code: "lc", mode: "direct", coef: 3, w: 1 }, lvl, def: R.conv.lc && R.els.has("Hydro") ? 9 : 0 });
   return hits;
 }
 function tmReact(m, mem) {
   if (m.sl.react != null) return m.sl.react;
   if (m.i !== 0) return "none"; const others = new Set(mem.filter(x => x && x.i !== m.i).map(x => x.c.el)), el = m.c.el;
-  return el === "Pyro" && others.has("Hydro") ? "a15" : el === "Hydro" && others.has("Pyro") ? "a20" : el === "Pyro" && others.has("Cryo") ? "a20" : el === "Cryo" && others.has("Pyro") ? "a15" : "none";
+  return el === "Pyro" && others.has("Hydro") ? "a15" : el === "Hydro" && others.has("Pyro") ? "a20" : el === "Pyro" && others.has("Cryo") ? "a20" : el === "Cryo" && others.has("Pyro") ? "a15" : !others.has("Hydro") && el !== "Hydro" && ((el === "Electro" && others.has("Dendro")) || (el === "Dendro" && others.has("Electro"))) ? "add" : "none";
 }
 
 /* ---------- the calculation ---------- */
@@ -1758,59 +2065,82 @@ function tmCompute(g, t, bump) {
   const mem = [0, 1, 2, 3].map(i => tmMember(g, t, i));
   for (const m of mem) if (m) { m.gmods = tmGearMods(m); if (bump && bump.i === m.i) m.gmods.push({ k: tmKey(bump.s)[0], el: tmKey(bump.s)[1], v: bump.v, src: "test roll" }); }
   const buffs = tmBuffs(g, t, mem);
-  const modsOf = (m, vals) => { const mods = m.gmods.slice(); for (const b of buffs) { if (!b.on || !tmApplies(b, m.i)) continue; const v = (b.scale ? (vals ? vals[b.id] || 0 : 0) : b.v) * b.up; if (!v) continue; mods.push({ k: b.k, el: b.el, anyEl: b.anyEl, tags: b.tags, v, src: (b.i >= 0 && mem[b.i] ? mem[b.i].name + " · " : "") + b.label, buff: b.id }); } return mods; };
+  const modsOf = (m, vals) => { const mods = m.gmods.slice(); for (const b of buffs) { if (!b.on || !tmApplies(b, m.i)) continue; const v = (b.scale ? (vals ? vals[b.id] || 0 : 0) : b.v) * b.up; if (!v) continue; mods.push({ k: b.k, el: b.el, anyEl: b.anyEl, tags: b.tags, swirl: /infused in the Swirl/.test(b.txt || ""), v, src: (b.i >= 0 && mem[b.i] ? mem[b.i].name + " · " : "") + b.label, buff: b.id }); } return mods; };
   let F = mem.map(m => m && tmFinal(m, modsOf(m, null)));
-  const vals = {}; for (const b of buffs) if (b.scale) { const s = b.i >= 0 ? F[b.i] : null; b.v = s ? b.scale.coef * (s[b.scale.stat] || 0) + (b.scale.flat || 0) : 0; if (b.scale.pct && s) { b.scaleTxt = pc(b.scale.coef) + " × " + mem[b.i].name + "'s CRIT DMG " + pc(s.CD) + " + " + pc(b.scale.flat); vals[b.id] = b.v; continue; } b.scaleTxt = s ? (b.scale.stat === "baseATK" ? pc(b.scale.coef) + " × " + mem[b.i].name + "'s base ATK " + n0(s.baseATK) : b.scale.stat === "EM" && b.k === "DMG" ? pc(b.scale.coef, 2) + " × " + n0(s.EM) + " Elemental Mastery" : pc(b.scale.coef) + " × " + mem[b.i].name + "'s " + b.scale.stat + " " + n0(s[b.scale.stat] || 0)) + (b.scale.flat ? " + " + b.scale.flat : "") : ""; vals[b.id] = b.v; }
-  let total = 0;
-  for (const m of mem) { if (!m) continue; m.mods = modsOf(m, vals); m.F = tmFinal(m, m.mods); m.hits = g === "hsr" ? tmHitsHsr(m) : tmHitsGi(m); m.react = g === "gi" ? tmReact(m, mem) : "none"; m.total = 0;
-    for (const h of m.hits) { h.times = m.sl.rot && m.sl.rot[h.key] != null ? +m.sl.rot[h.key] || 0 : h.def; tmHit(g, t, m, h); m.total += h.avg * h.times; }
-    total += m.total; }
-  return { mem, buffs, total };
+  const vals = {}, env = tmEnv(mem), fnBuffs = late => { for (const b of buffs) if (b.scale && b.scale.fn && (late === "end" ? b.scale.late && b.k !== "Elation" && b.k !== "Break Effect" : !!b.scale.late === late)) { const r = F[b.i] ? b.scale.fn(F[b.i]) : [0, ""]; b.v = r[0]; b.scaleTxt = r[1]; vals[b.id] = b.v; } };
+  for (const b of buffs) if (b.scale && !b.scale.fn) { const s = b.i >= 0 ? F[b.i] : null; b.v = s ? b.scale.coef * (s[b.scale.stat] || 0) + (b.scale.flat || 0) : 0; if (b.scale.pct && s) { b.scaleTxt = pc(b.scale.coef) + " × " + mem[b.i].name + "'s CRIT DMG " + pc(s.CD) + " + " + pc(b.scale.flat); vals[b.id] = b.v; continue; } b.scaleTxt = s ? (b.scale.stat === "baseATK" ? pc(b.scale.coef) + " × " + mem[b.i].name + "'s base ATK " + n0(s.baseATK) : b.scale.stat === "EM" && b.k === "DMG" ? pc(b.scale.coef, 2) + " × " + n0(s.EM) + " Elemental Mastery" : pc(b.scale.coef) + " × " + mem[b.i].name + "'s " + b.scale.stat + " " + n0(s[b.scale.stat] || 0)) + (b.scale.flat ? " + " + b.scale.flat : "") : ""; vals[b.id] = b.v; }
+  { F = mem.map(m => m && tmFinal(m, modsOf(m, vals))); fnBuffs(false); F = mem.map(m => m && tmFinal(m, modsOf(m, vals))); fnBuffs(true); F = mem.map(m => m && tmFinal(m, modsOf(m, vals))); fnBuffs("end"); }
+  let total = 0, RT = null, tt = null;
+  if (g === "gi") { RT = rxTeam(t, mem); RT.rec = tmRec(t); RT.conv.pref = RT.els.has("Electro") ? "lc" : RT.els.has("Dendro") ? "lb" : "lcr"; }
+  for (const m of mem) if (m) { m.mods = modsOf(m, vals); m.F = tmFinal(m, m.mods); m.hits = g === "hsr" ? tmHitsHsr(m) : tmHitsGi(m, RT); if (tmIsEla(m.c)) m.hits.push(...tmHitsEla(m, t)); }
+  if (g === "hsr") { tmHitsShared(mem, env); tmHitsBreak(mem, t); if (t.rsrc === "spd" && mem.some(Boolean)) tt = tmTurns(t, mem, bump); } else tmHitsRx(mem, t, RT);
+  for (const m of mem) { if (!m) continue; m.react = g === "gi" ? tmReact(m, mem) : "none"; m.total = 0;
+    const ov = tt ? m.sl.rotS : m.sl.rot; for (const h of m.hits) { h.auto = tt ? tmScaleTimes(h, m, tt) : h.def; h.times = ov && ov[h.key] != null ? +ov[h.key] || 0 : h.auto; tmHit(g, t, m, h); }
+    if (g === "hsr" && m.mods.some(x => x.k === "SBRK" && x.v > 0)) { const tgh = m.hits.reduce((a, h) => a + (h.tough || 0) * h.times * (h.x ? h.x.tm : 1), 0); if (tgh > 0) { const h = { key: "b:sb", name: "Super Break from all attacks", kind: n0(tgh) + " toughness removed, " + pc(tmShare(t), 0) + " of it on a broken enemy", type: "sbreak", el: m.c.el, tg: "single", terms: [], sbk: { tough: tgh, share: tmShare(t) }, lvl: 0, def: 1, auto: 1 }; h.times = ov && ov[h.key] != null ? +ov[h.key] || 0 : 1; tmHit(g, t, m, h); m.hits.push(h); } } }
+  if (g === "gi") for (const key of new Set(mem.flatMap(m => m ? m.hits.filter(h => h.rx && h.rx.mode === "level").map(h => h.key) : []))) { const L = mem.filter(Boolean).flatMap(m => m.hits.filter(h => h.key === key).map(h => [m, h])).sort((a, b) => b[1].avg - a[1].avg); L.forEach(([m, h], i) => { h.rx.w = [1, .5, 1 / 12, 1 / 12][i]; tmHit(g, t, m, h); }); }
+  for (const m of mem) if (m) { m.total = m.hits.reduce((a, h) => a + h.avg * h.times, 0); total += m.total; }
+  return { mem, buffs, total, RT, tt };
 }
 function tmHit(g, t, m, h) {
   const F = m.F, sumW = (k, f) => m.mods.filter(x => x.k === k && (!f || f(x))).map(x => [x.src, x.v]);
-  const base = h.terms.reduce((a, x) => a + x.coef * (F[x.stat] || 0), 0);
-  const dm = sumW("DMG", x => (!x.el || x.el === h.el || (x.anyEl && h.el !== "Physical")) && (!x.tags || x.tags.includes("all") || x.tags.includes(h.type)));
+  const E = h.ela, tag = x => tmTagOk(x, h), plus = l => l.reduce((a, x) => a + x[1], 0);
+  const mu = E ? sumW("EMUL", x => x.tags.some(y => y === h.tag)) : [], mr = E ? sumW("MERRY") : [], P = E ? (E.p === "pl" ? tmPL(t) * (h.plx || 1) : E.cb != null ? E.cb : tmCB(m)) : 0, ela = E ? Math.max(F.Elation, E.min || 0) : 0;
+  const B = h.brk, SB = h.sbk, X = h.rx, raw = (h.terms || []).reduce((a, x) => a + (x.coef + (x.per ? x.per.k * Math.min(x.per.cap, F[x.per.stat] || 0) : 0)) * (F[x.stat] || 0), 0), be = SB ? sumW("BEFF") : [], sm = SB ? sumW("SBRK") : [];
+  const xem = X ? (X.mode === "classic" ? 16 : 6) * F.EM / (F.EM + 2000) : 0, xd = X ? sumW("DMG", x => x.tags && (x.tags.includes(X.code) || x.tags.includes("reaction"))) : [], xb = X ? sumW("RXBASE", tag) : [], xf = X ? sumW("RXFLAT", tag) : [], xe = X ? sumW("RXELEV", tag) : [];
+  const quick = g === "gi" && m.react === "add" && !X && (h.el === "Electro" || h.el === "Dendro"), qb = quick ? sumW("DMG", x => x.tags && x.tags.includes(h.el === "Electro" ? "agg" : "spr")) : [], add = quick ? (h.el === "Electro" ? 1.15 : 1.25) * RX_LV * (1 + 5 * F.EM / (F.EM + 1200) + plus(qb)) : 0;
+  const base = E ? ELA_BASE * E.coef * E.cnt * (1 + plus(mu)) * (1 + ela) * (1 + plus(mr)) * plMult(P) : B ? BRK_LV * (BRK_EL[h.el] || 1) * (.5 + B.tough / 40) * B.mul * (1 + F["Break Effect"]) : SB ? BRK_LV / 10 * SB.tough * SB.share * (1 + plus(be)) * (1 + F["Break Effect"]) * plus(sm) : X ? ((X.mode === "direct" ? X.coef * raw : X.coef * RX_LV) * (1 + plus(xb)) * (1 + xem + plus(xd)) + plus(xf)) * (1 + plus(xe)) * X.w : raw + add;
+  const dm = E || X ? [] : B || SB ? sumW("DMG", x => x.tags && tag(x)) : sumW("DMG", x => (!x.el || x.el === h.el || (x.anyEl && h.el !== "Physical")) && tag(x));
   const dmg = dm.reduce((a, x) => a + x[1], 0);
-  const cr = h.type === "dot" ? 0 : Math.min(1, Math.max(0, F.CR)), crit = 1 + cr * F.CD;
-  const sh = sumW("DEFSHRED"), shred = Math.min(1, sh.reduce((a, x) => a + x[1], 0));
-  const defM = g === "hsr" ? 100 / ((t.elvl + 20) * (1 - shred) + 100) : 190 / (190 + (t.elvl + 100) * (1 - shred));
-  const pn = sumW("RESPEN", x => !x.el || x.el === h.el), pen = pn.reduce((a, x) => a + x[1], 0);
+  const noCrit = h.type === "dot" || B || SB || (X && X.mode === "classic"), ct = k => plus(sumW(k, x => x.tags && tag(x))), cd = F.CD + ct("CD"), cr = noCrit ? 0 : Math.min(1, Math.max(0, F.CR + ct("CR"))), crit = 1 + cr * cd;
+  const sh = sumW("DEFSHRED", tag), shred = Math.min(1, sh.reduce((a, x) => a + x[1], 0));
+  const defM = X ? 1 : g === "hsr" ? 100 / ((t.elvl + 20) * (1 - shred) + 100) : 190 / (190 + (t.elvl + 100) * (1 - shred));
+  const pn = sumW("RESPEN", x => (!x.el || x.el === h.el) && !(x.swirl && ["Dendro", "Geo", "Anemo", "Physical"].includes(h.el))), pen = pn.reduce((a, x) => a + x[1], 0);
   const r0 = g === "hsr" ? (t.weak ? 0 : .2) : (t.res || 0) / 100, r = r0 - pen;
   const resM = g === "hsr" ? Math.min(2, 1 - r) : r < 0 ? 1 - r / 2 : r < .75 ? 1 - r : 1 / (1 + 4 * r);
-  const vl = sumW("VULN"), vuln = 1 + vl.reduce((a, x) => a + x[1], 0);
-  const brk = g === "hsr" ? (t.broken ? 1 : .9) : 1;
-  let amp = 1, ampTxt = ""; if (g === "gi" && m.react !== "none" && h.el !== "Physical") { const k = m.react === "a20" ? 2 : 1.5; amp = k * (1 + 2.78 * F.EM / (F.EM + 1400)); ampTxt = k + " × (1 + 2.78 × " + n0(F.EM) + " ÷ (" + n0(F.EM) + " + 1400))"; }
-  const tm = h.tg === "aoe" ? t.enemies : h.tg === "adj" ? Math.min(2, Math.max(0, t.enemies - 1)) : 1;
-  h.nocrit = base * (1 + dmg) * defM * resM * vuln * brk * amp * tm; h.avg = h.nocrit * crit; h.critHit = h.nocrit * (1 + F.CD);
-  h.x = { base, dm, dmg, cr, crit, sh, shred, defM, pn, pen, r0, r, resM, vl, vuln, brk, amp, ampTxt, tm };
+  const vl = X ? sumW("VULN", x => x.tags && tag(x)) : sumW("VULN", x => tag(x)), vuln = 1 + vl.reduce((a, x) => a + x[1], 0);
+  const brk = g === "hsr" ? (SB || (t.broken && !B) ? 1 : .9) : 1;
+  let amp = 1, ampTxt = ""; if (g === "gi" && !X && /^a[12]/.test(m.react) && h.el !== "Physical") { const k = m.react === "a20" ? 2 : 1.5, ab = plus(sumW("DMG", x => x.tags && x.tags.some(y => y === "vap" || y === "melt"))); amp = k * (1 + 2.78 * F.EM / (F.EM + 1400) + ab); ampTxt = k + " × (1 + 2.78 × " + n0(F.EM) + " ÷ (" + n0(F.EM) + " + 1400))"; }
+  const tm = h.tg === "aoe" ? t.enemies : h.tg === "adj" ? Math.min(2, Math.max(0, t.enemies - 1)) : h.tg === "blast" ? Math.min(3, t.enemies) : 1;
+  h.nocrit = base * (1 + dmg) * defM * resM * vuln * brk * amp * tm; h.avg = h.nocrit * crit; h.critHit = h.nocrit * (1 + cd);
+  h.x = { B, SB, X, raw, add, be, sm, xem, xd, xb, xf, xe, cd, noCrit, E, P, ela, mu, mr, base, dm, dmg, cr, crit, sh, shred, defM, pn, pen, r0, r, resM, vl, vuln, brk, amp, ampTxt, tm };
 }
 
 /* ---------- explanations ---------- */
 function xn(text, ex, cls) { const id = "x" + (TM.n++); TM.X[id] = ex; return `<button class="xn ${cls || ""}" data-x="${id}" title="${esc(ex.tip || "Click to see how this is calculated")}">${text}</button>`; }
 function tmStatEx(m, key, label) {
   const g = m.g, F = m.F, b = m.base, rows = [], pctKey = key + "%", isBase = ["HP", "ATK", "DEF", "SPD"].includes(key);
-  const fmt = v => ["CR", "CD", "ER"].includes(key) ? pc(v) : key === "SPD" ? v.toFixed(1) : n0(v);
+  const fmt = v => ["CR", "CD", "ER", "Elation", "Break Effect"].includes(key) ? pc(v) : key === "SPD" ? v.toFixed(1) : n0(v);
   if (isBase) { rows.push(["Base " + key + (key !== "SPD" && m.w ? " (character + " + (g === "hsr" ? "light cone" : "weapon") + ")" : ""), key === "SPD" ? b[key].toFixed(1) : n0(b[key])]);
     for (const x of m.mods) if (x.k === pctKey) rows.push([x.src, "+" + pc(x.v) + " of base = +" + (key === "SPD" ? (b[key] * x.v).toFixed(1) : n0(b[key] * x.v))]);
     for (const x of m.mods) if (x.k === key) rows.push([x.src, "+" + (key === "SPD" ? x.v.toFixed(1) : n0(x.v))]);
-  } else { if (b[key]) rows.push(["Base value", fmt(b[key])]); for (const x of m.mods) if (x.k === key) rows.push([x.src, "+" + fmt(x.v)]); }
+  } else { if (b[key]) rows.push(["Base value", fmt(b[key])]); for (const x of m.mods) if (x.k === key && !(x.tags && (key === "CR" || key === "CD"))) rows.push([x.src, "+" + fmt(x.v)]); }
   rows.push(["Total", fmt(F[key]), 1]);
   return { title: m.name + " — " + label, rows, tip: isBase ? "base × (1 + all % bonuses) + flat bonuses" : "base + all bonuses", foot: isBase ? "Formula: base × (1 + sum of percentage bonuses) + sum of flat bonuses. Buffs from teammates are already included." : "All sources are added together. Buffs from teammates are already included." };
 }
 function tmHitEx(g, t, m, h) {
   const x = h.x, rows = [], F = m.F;
-  rows.push(["1. Ability damage", h.terms.map(k => pc(k.coef) + " × " + ({ EM: "Elemental Mastery" }[k.stat] || k.stat) + " " + n0(F[k.stat] || 0)).join(" + ") + " = " + n0(x.base)]);
-  rows.push(["2. DMG bonus", "× " + (1 + x.dmg).toFixed(3) + (x.dm.length ? "" : " (none)")]); for (const d of x.dm) rows.push(["   " + d[0], "+" + pc(d[1]), 2]);
-  rows.push(["3. Average crit", h.type === "dot" ? "× 1 (damage over time cannot crit)" : "× " + x.crit.toFixed(3) + " = 1 + " + pc(x.cr) + " rate × " + pc(F.CD) + " crit DMG"]);
-  rows.push(["4. Enemy defence", "× " + x.defM.toFixed(3) + " (level " + t.elvl + " enemy" + (x.shred ? ", " + pc(x.shred) + " DEF removed" : "") + ")"]); for (const d of x.sh) rows.push(["   " + d[0], pc(d[1]), 2]);
+  if (x.E) { const own = F.Elation >= x.ela - 1e-9;
+    rows.push(["1. Elation base damage", "7,535 × " + pc(x.E.coef) + (x.E.cnt > 1 ? " × " + x.E.cnt + " hits" : "")]); if (x.mu.length) { rows.push(["   Bigger multiplier", "× " + (1 + x.mu.reduce((a, q) => a + q[1], 0)).toFixed(2)]); for (const d of x.mu) rows.push(["   " + d[0], "+" + pc(d[1], 0), 2]); }
+    rows.push(["   Elation", "× " + (1 + x.ela).toFixed(3) + (own ? "" : " (Yao Guang's, because it is higher)")]); rows.push([x.E.p === "pl" ? "   Punchline " + n0(x.P) : "   Certified Banger " + n0(x.P), "× " + plMult(x.P).toFixed(3)]); if (x.mr.length) rows.push(["   Merrymake", "× " + (1 + x.mr.reduce((a, q) => a + q[1], 0)).toFixed(2)]);
+    rows.push(["2. DMG bonus", "does not count for Elation damage"]); } else
+  if (x.B) { rows.push(["1. Break base damage", "3,768 × " + (BRK_EL[h.el] || 1) + " (" + h.el + ") × " + (.5 + x.B.tough / 40).toFixed(2) + " (toughness " + x.B.tough + ")" + (x.B.mul !== 1 ? " × " + pc(x.B.mul, 0) : "")]); rows.push(["   Break Effect", "× " + (1 + F["Break Effect"]).toFixed(3)]); }
+  else if (x.SB) { rows.push(["1. Super Break base damage", "376.8 × " + n0(x.SB.tough) + " toughness × " + pc(x.SB.share, 0) + " on a broken enemy"]); rows.push(["   Break Effect", "× " + (1 + F["Break Effect"]).toFixed(3)]); for (const d of x.be) rows.push(["   " + d[0], "+" + pc(d[1], 0) + " break efficiency", 2]); for (const d of x.sm) rows.push(["   " + d[0], pc(d[1], 0) + " Super Break", 2]); }
+  else if (x.X) { const X = x.X; rows.push(["1. " + (X.mode === "direct" ? "Ability damage" : "Level 90 reaction value"), X.mode === "direct" ? h.terms.map(k => pc(k.coef) + " × " + ({ EM: "Elemental Mastery" }[k.stat] || k.stat) + " " + n0(F[k.stat] || 0)).join(" + ") + " = " + n0(x.raw) : "1,447"]); rows.push(["   " + RX_NAME[X.code] + " coefficient", "× " + +X.coef.toFixed(2)]);
+    if (x.xb.length) { rows.push(["   Base DMG increase", "× " + (1 + x.xb.reduce((a, q) => a + q[1], 0)).toFixed(3)]); for (const d of x.xb) rows.push(["   " + d[0], "+" + pc(d[1]), 2]); }
+    rows.push(["   Elemental Mastery " + n0(F.EM) + " and reaction bonuses", "× " + (1 + x.xem + x.xd.reduce((a, q) => a + q[1], 0)).toFixed(3)]); for (const d of x.xd) rows.push(["   " + d[0], "+" + pc(d[1]), 2]);
+    for (const d of x.xf) rows.push(["   " + d[0], "+" + n0(d[1]) + " flat", 2]); for (const d of x.xe) rows.push(["   Elevated: " + d[0], "+" + pc(d[1]), 2]); if (X.w !== 1) rows.push(["   Share of a team reaction", "× " + X.w.toFixed(3) + " (100%, 50%, then 8.3% by size)"]); }
+  else rows.push(["1. Ability damage", h.terms.map(k => pc(k.coef + (k.per ? k.per.k * Math.min(k.per.cap, F[k.per.stat] || 0) : 0)) + " × " + ({ EM: "Elemental Mastery" }[k.stat] || k.stat) + " " + n0(F[k.stat] || 0)).join(" + ") + (x.add ? " + " + n0(x.add) + " from Aggravate / Spread" : "") + " = " + n0(x.base)]);
+  if (x.X) rows.push(["2. DMG bonus", "ordinary DMG bonuses do not count for reactions"]);
+  else if (!x.E) rows.push(["2. DMG bonus", "× " + (1 + x.dmg).toFixed(3) + (x.dm.length ? "" : " (none)")]); for (const d of x.dm) rows.push(["   " + d[0], "+" + pc(d[1]), 2]);
+  rows.push(["3. Average crit", x.noCrit ? "× 1 (this kind of damage cannot crit)" : "× " + x.crit.toFixed(3) + " = 1 + " + pc(x.cr) + " rate × " + pc(x.cd) + " crit DMG"]);
+  if (x.X) rows.push(["4. Enemy defence", "ignored by reactions"]); else rows.push(["4. Enemy defence", "× " + x.defM.toFixed(3) + " (level " + t.elvl + " enemy" + (x.shred ? ", " + pc(x.shred) + " DEF removed" : "") + ")"]); for (const d of x.sh) rows.push(["   " + d[0], pc(d[1]), 2]);
   rows.push(["5. Enemy resistance", "× " + x.resM.toFixed(3) + " (starts at " + pc(x.r0, 0) + (x.pen ? ", lowered by " + pc(x.pen, 0) : "") + ")"]); for (const d of x.pn) rows.push(["   " + d[0], "−" + pc(d[1], 0), 2]);
   if (x.vuln !== 1) { rows.push(["6. Enemy takes more damage", "× " + x.vuln.toFixed(3)]); for (const d of x.vl) rows.push(["   " + d[0], "+" + pc(d[1]), 2]); }
-  if (g === "hsr") rows.push(["Toughness bar", "× " + x.brk + (t.broken ? " (enemy is broken)" : " (enemy not broken)")]);
+  if (g === "hsr") rows.push(["Toughness bar", "× " + x.brk + (x.brk === 1 ? " (enemy is broken)" : " (enemy not broken)")]);
   if (x.amp !== 1) rows.push(["Vaporize / Melt", "× " + x.amp.toFixed(3) + " = " + x.ampTxt]);
   if (x.tm !== 1) rows.push(["Enemies hit", "× " + x.tm]);
-  rows.push(["Without a crit", n0(h.nocrit)]); if (h.type !== "dot") rows.push(["With a crit", n0(h.critHit)]); rows.push(["Average per use", n0(h.avg), 1]);
-  return { title: m.name + " — " + h.name, rows, tip: "ability × DMG bonus × crit × defence × resistance", foot: "Every step multiplies the one before it. The ability numbers are for " + (g === "hsr" ? "trace" : "talent") + " level " + h.lvl + "." };
+  rows.push(["Without a crit", n0(h.nocrit)]); if (!x.noCrit) rows.push(["With a crit", n0(h.critHit)]); rows.push(["Average per use", n0(h.avg), 1]);
+  return { title: m.name + " — " + h.name, rows, tip: x.X ? "ability or level × reaction coefficient × Elemental Mastery × crit × resistance" : x.B || x.SB ? "toughness × Break Effect × defence × resistance" : x.E ? "multiplier × Elation × Punchline × crit × defence × resistance" : "ability × DMG bonus × crit × defence × resistance", foot: "Every step multiplies the one before it." + (h.lvl ? " The ability numbers are for " + (g === "hsr" ? "trace" : "talent") + " level " + h.lvl + "." : "") };
 }
 function tmOpenX(id) {
   const ex = TM.X[id]; if (!ex) return; let p = $("xpop"); if (!p) { p = document.createElement("div"); p.id = "xpop"; p.className = "card pad xpop"; p.setAttribute("role", "dialog"); document.body.append(p); }
@@ -1828,8 +2158,8 @@ function tmCharOpts(g, cur) {
 function renderTeam() {
   const g = S.game, t = tmState(g); TM.X = {}; TM.n = 0;
   const R = TM.res = tmCompute(g, t), mem = R.mem, any = mem.some(Boolean), W = g === "hsr" ? "Light cone" : "Weapon", E = g === "hsr" ? "Eidolons" : "Constellations";
-  const cell = f => mem.map((m, i) => `<td>${m ? f(m, i) : ""}</td>`).join("");
-  const stat = (key, label) => `<tr><th scope="row">${label}</th>${cell(m => xn(["CR", "CD", "ER"].includes(key) ? pc(m.F[key]) : key === "SPD" ? m.F.SPD.toFixed(1) : n0(m.F[key]), tmStatEx(m, key, label), "num"))}</tr>`;
+  const ELA = g === "hsr" && mem.some(m => m && tmIsEla(m.c)), BRK = g === "hsr" && mem.some(m => m && m.hits.some(h => h.brk || h.sbk)), tt = R.tt, per = tt ? "cycles 0–" + (tt.cyc - 1) : "one rotation", cell = f => mem.map((m, i) => `<td>${m ? f(m, i) : ""}</td>`).join("");
+  const stat = (key, label) => `<tr><th scope="row">${label}</th>${cell(m => xn(["CR", "CD", "ER", "Elation", "Break Effect"].includes(key) ? pc(m.F[key]) : key === "SPD" ? m.F.SPD.toFixed(1) : n0(m.F[key]), tmStatEx(m, key, label), "num"))}</tr>`;
   const dmgCell = m => { const rows = m.mods.filter(x => x.k === "DMG" && (!x.el || x.el === m.c.el) && !x.tags), v = rows.reduce((a, x) => a + x.v, 0); return xn(pc(v), { title: m.name + " — " + m.c.el + " DMG bonus (all abilities)", rows: rows.map(x => [x.src, "+" + pc(x.v)]).concat([["Total", pc(v), 1]]), foot: "Bonuses that only count for one kind of attack (for example only the Ultimate or Burst) are added per ability: click a damage number below to see them." }, "num"); };
   const own = S.inv[g].length;
   $("app").innerHTML = `<div class="tm">
@@ -1840,25 +2170,27 @@ function renderTeam() {
       <tr><th scope="row">Character</th>${t.slots.map((sl, i) => `<td><select data-f="id" data-i="${i}" aria-label="Character in slot ${i + 1}" style="--elc:${mem[i] ? elColor(mem[i].c.el) : "var(--line)"}" class="tmchar">${tmCharOpts(g, sl.id)}</select></td>`).join("")}</tr>
       <tr><th scope="row">${W}</th>${cell((m, i) => `<select data-f="w" data-i="${i}" aria-label="${W}">${g === "hsr" ? lcOptions(m.c, m.wid) : wpnOptions(m.c, m.wid)}</select><select data-f="rank" data-i="${i}" aria-label="${g === "hsr" ? "Superimposition" : "Refinement"}" class="mini">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${m.rank === n ? "selected" : ""}>${g === "hsr" ? "S" : "R"}${n}</option>`).join("")}</select>`)}</tr>
       <tr><th scope="row">${E}</th>${cell((m, i) => `<select data-f="cons" data-i="${i}" aria-label="${E}" class="mini">${[0, 1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${m.cons === n ? "selected" : ""}>${g === "hsr" ? "E" : "C"}${n}</option>`).join("")}</select>`)}</tr>
-      <tr><th scope="row">Gear</th>${cell((m, i) => `<select data-f="gear" data-i="${i}" aria-label="Gear source"><option value="">Follow the mode above</option><option value="mine" ${m.sl.gear === "mine" ? "selected" : ""}>My equipped gear</option><option value="best" ${m.sl.gear === "best" ? "selected" : ""}>Best from My gear</option><option value="typ" ${m.sl.gear === "typ" ? "selected" : ""}>Typical build</option><option value="manual" ${m.sl.gear === "manual" ? "selected" : ""}>Type the stats myself</option></select>${m.gear === "manual" ? `<div class="mangrid">${TM_MAN.filter(k => g === "hsr" ? k !== "EM" : k !== "SPD").map(k => `<label>${({ CR: "CRIT Rate %", CD: "CRIT DMG %", ER: g === "hsr" ? "Energy Regen %" : "Energy Recharge %", DMG: m.c.el + " DMG %", EM: "Elem. Mastery" })[k] || k}<input type="number" step="any" data-man="${k}" data-i="${i}" value="${TM_MANP.has(k) ? +(m.man[k] * 100).toFixed(1) : +m.man[k].toFixed(k === "SPD" ? 1 : 0)}"></label>`).join("")}</div>` : ""}${m.gear === "typ" ? `<label class="mini-l">good rolls per piece <input type="number" min="0" max="8" step="0.5" value="${m.rolls}" data-f="rolls" data-i="${i}"></label>` : ""}<div class="note">${esc(m.gearNote)}</div>`)}</tr>
+      <tr><th scope="row">Gear</th>${cell((m, i) => `<select data-f="gear" data-i="${i}" aria-label="Gear source"><option value="">Follow the mode above</option><option value="mine" ${m.sl.gear === "mine" ? "selected" : ""}>My equipped gear</option><option value="best" ${m.sl.gear === "best" ? "selected" : ""}>Best from My gear</option><option value="typ" ${m.sl.gear === "typ" ? "selected" : ""}>Typical build</option><option value="manual" ${m.sl.gear === "manual" ? "selected" : ""}>Type the stats myself</option></select>${m.gear === "manual" ? `<div class="mangrid">${TM_MAN.filter(k => g === "hsr" ? k !== "EM" && (k !== "Elation" || tmIsEla(m.c)) : k !== "SPD" && k !== "Elation").map(k => `<label>${({ CR: "CRIT Rate %", CD: "CRIT DMG %", ER: g === "hsr" ? "Energy Regen %" : "Energy Recharge %", DMG: m.c.el + " DMG %", EM: "Elem. Mastery", Elation: "Elation %" })[k] || k}<input type="number" step="any" data-man="${k}" data-i="${i}" value="${TM_MANP.has(k) ? +(m.man[k] * 100).toFixed(1) : +m.man[k].toFixed(k === "SPD" ? 1 : 0)}"></label>`).join("")}</div>` : ""}${m.gear === "typ" ? `<label class="mini-l">good rolls per piece <input type="number" min="0" max="8" step="0.5" value="${m.rolls}" data-f="rolls" data-i="${i}"></label>` : ""}<div class="note">${esc(m.gearNote)}</div>`)}</tr>
       <tr><th scope="row">Sets</th>${cell(m => m.gear !== "manual" && m.sets.length ? m.sets.map(s => `<div>${s.n}pc ${esc(s.name)}</div>`).join("") : m.gear === "manual" ? (() => { const d = S.data[g], rel = g === "hsr" ? d.relicSetNames : d.setNames, sel = (key, list, cur, lab) => `<select data-mset="${key}" data-i="${m.i}" aria-label="${lab}"><option value="">(none)</option>${list.map(n => `<option ${n === cur ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
         return sel("a", rel, m.msets.a, "First set") + sel("b", rel, m.msets.b, "Second set") + (g === "hsr" ? sel("p", d.planarSetNames, m.msets.p, "Planar set") : "") + `<div class="note">${m.sets.map(s => s.n + "pc " + esc(s.name)).join(" + ") || "no set bonus"}. Pick the same set twice for the 4-piece bonus. The plain stat part of a set is already in the stats you typed; its other effects are added as buffs.</div>`; })() : `<span class="muted">no set bonus</span>`)}</tr>
-      ${g === "gi" ? `<tr><th scope="row">Reaction</th>${cell((m, i) => `<select data-f="react" data-i="${i}" aria-label="Reaction"><option value="none" ${m.react === "none" ? "selected" : ""}>None</option><option value="a15" ${m.react === "a15" ? "selected" : ""}>Vaporize / Melt ×1.5</option><option value="a20" ${m.react === "a20" ? "selected" : ""}>Vaporize / Melt ×2</option></select><label class="mini-l"><input type="checkbox" data-f="infuse" data-i="${i}" ${m.infused ? "checked" : ""}> normal attacks deal ${esc(m.c.el)} damage</label>`)}</tr>` : ""}
+      ${g === "gi" ? `<tr><th scope="row">Reaction</th>${cell((m, i) => `<select data-f="react" data-i="${i}" aria-label="Reaction"><option value="none" ${m.react === "none" ? "selected" : ""}>None</option><option value="a15" ${m.react === "a15" ? "selected" : ""}>Vaporize / Melt ×1.5</option><option value="a20" ${m.react === "a20" ? "selected" : ""}>Vaporize / Melt ×2</option><option value="add" ${m.react === "add" ? "selected" : ""}>Aggravate / Spread</option></select><label class="mini-l"><input type="checkbox" data-f="infuse" data-i="${i}" ${m.infused ? "checked" : ""}> normal attacks deal ${esc(m.c.el)} damage</label>`)}</tr>` : ""}
+      ${ELA ? `<tr><th scope="row">Elation points</th>${cell((m, i) => tmIsEla(m.c) ? `<label class="mini-l">Certified Banger <input type="number" min="0" max="2000" value="${tmCB(m)}" data-f="cb" data-i="${i}"></label>${m.c.id === "1506" ? `<label class="mini-l">Hidden MMR <input type="number" min="0" max="999" value="${tmMMR(m)}" data-f="mmr" data-i="${i}"></label>` : ""}` : `<span class="muted">—</span>`)}</tr>` : ""}
       <tr class="tmsec"><th colspan="5">Final stats, buffs included</th></tr>
-      ${stat("HP", "HP")}${stat("ATK", "ATK")}${stat("DEF", "DEF")}${g === "hsr" ? stat("SPD", "SPD") : stat("EM", "Elemental Mastery")}${stat("CR", "CRIT Rate")}${stat("CD", "CRIT DMG")}${stat("ER", g === "hsr" ? "Energy Regen" : "Energy Recharge")}
+      ${stat("HP", "HP")}${stat("ATK", "ATK")}${stat("DEF", "DEF")}${g === "hsr" ? stat("SPD", "SPD") : stat("EM", "Elemental Mastery")}${stat("CR", "CRIT Rate")}${stat("CD", "CRIT DMG")}${stat("ER", g === "hsr" ? "Energy Regen" : "Energy Recharge")}${ELA ? stat("Elation", "Elation") : ""}${BRK ? stat("Break Effect", "Break Effect") : ""}
+      ${tt ? `<tr><th scope="row">Turns in ${per}</th>${cell((m, i) => `<span class="num">${tt.n[i]}</span> <span class="note">at ${tt.spd[i].toFixed(1)} SPD${tt.from[i] ? " (from Speed &amp; turns)" : ""}</span>`)}</tr>` : ""}
       <tr><th scope="row">DMG bonus</th>${cell(dmgCell)}</tr>
-      <tr class="tmsec"><th colspan="5">Damage per rotation</th></tr>
-      <tr><th scope="row">Damage</th>${cell(m => xn(n0(m.total), { title: m.name + " — damage per rotation", rows: m.hits.filter(h => h.times).map(h => [h.name + " × " + h.times, n0(h.avg * h.times)]).concat([["Total", n0(m.total), 1]]), foot: "Each ability's average damage times how often it is used in one rotation. Change the counts in the Rotation table below." }, "num big"))}</tr>
+      <tr class="tmsec"><th colspan="5">Damage in ${per}</th></tr>
+      <tr><th scope="row">Damage</th>${cell(m => xn(n0(m.total), { title: m.name + " — damage in " + per, rows: m.hits.filter(h => h.times).map(h => [h.name + " × " + h.times, n0(h.avg * h.times)]).concat([["Total", n0(m.total), 1]]), foot: "Each ability's average damage times how often it is used in one rotation. Change the counts in the Rotation table below." }, "num big"))}</tr>
       <tr><th scope="row">Share of team</th>${cell(m => `<div class="tmbar"><i style="width:${R.total ? (100 * m.total / R.total).toFixed(1) : 0}%;background:${elColor(m.c.el)}"></i></div><span class="num">${R.total ? pc(m.total / R.total, 0) : "—"}</span>`)}</tr>
     </tbody></table></div>
-    <div class="tmtotal"><div><h3>Team damage per rotation</h3><div class="num tmbig">${n0(R.total)}</div></div>${g === "gi" ? `<div><h3>Damage per second</h3><div class="num tmbig">${n0(R.total / (t.dur || 20))}</div><label class="mini-l">rotation length <input type="number" min="5" max="60" value="${t.dur || 20}" data-t="dur"> s</label></div>` : `<div><h3>Enemies</h3><label class="mini-l"><input type="number" min="1" max="5" value="${t.enemies}" data-t="enemies"> on the field</label><label class="mini-l"><input type="checkbox" data-t="weak" ${t.weak ? "checked" : ""}> weak to the attacker's element</label><label class="mini-l"><input type="checkbox" data-t="broken" ${t.broken ? "checked" : ""}> toughness broken</label></div>`}
-      <div><h3>Enemy</h3><label class="mini-l">level <input type="number" min="1" max="120" value="${t.elvl}" data-t="elvl"></label>${g === "gi" ? `<label class="mini-l">resistance <input type="number" min="-100" max="90" value="${t.res}" data-t="res"> %</label>` : ""}</div></div>
+    <div class="tmtotal"><div><h3>Team damage in ${per}</h3><div class="num tmbig">${n0(R.total)}</div>${tt ? `<div class="note">${n0(R.total / tt.T * 100)} per 100 action value (one cycle)${tt.aha ? " · Aha acts " + tt.aha + "×" : ""}</div>` : ""}</div>${g === "gi" ? `<div><h3>Damage per second</h3><div class="num tmbig">${n0(R.total / (t.dur || 20))}</div><label class="mini-l">rotation length <input type="number" min="5" max="60" value="${t.dur || 20}" data-t="dur"> s</label></div>` : `<div><h3>Enemies</h3><label class="mini-l"><input type="number" min="1" max="5" value="${t.enemies}" data-t="enemies"> on the field</label><label class="mini-l"><input type="checkbox" data-t="weak" ${t.weak ? "checked" : ""}> weak to the attacker's element</label><label class="mini-l"><input type="checkbox" data-t="broken" ${t.broken ? "checked" : ""}> toughness broken</label></div><div><h3>Length</h3><label class="mini-l"><select data-t2="rsrc" aria-label="Rotation length"><option value="">simple: about 3 turns each</option><option value="spd" ${t.rsrc === "spd" ? "selected" : ""}>from Speed &amp; turns</option></select></label>${t.rsrc === "spd" ? `<label class="mini-l"><select data-t2="cyc" aria-label="Cycles">${[2, 3, 4, 5].map(n => `<option value="${n}" ${(+t.cyc || 4) === n ? "selected" : ""}>cycles 0–${n - 1}</option>`).join("")}</select></label>` : ""}</div>${BRK ? `<div><h3>Break</h3><label class="mini-l">enemy toughness <input type="number" min="10" max="600" step="10" value="${tmTough(t)}" data-t="tough"></label>${t.broken ? "" : `<label class="mini-l">attacks on a broken enemy <input type="number" min="0" max="100" step="5" value="${Math.round(tmShare(t) * 100)}" data-t="bshare"> %</label>`}<div class="note">a Basic ATK removes 10; elites have about 120</div></div>` : ""}${ELA ? `<div><h3>Punchline</h3><label class="mini-l"><input type="number" min="0" max="500" value="${tmPL(t)}" data-t="pl"> when Aha acts</label></div>` : ""}`}
+      <div><h3>Enemy</h3><label class="mini-l">level <input type="number" min="1" max="120" value="${t.elvl}" data-t="elvl"></label>${g === "gi" ? `<label class="mini-l">resistance <input type="number" min="-100" max="90" value="${t.res}" data-t="res"> %</label>` : ""}</div>${g === "gi" && (R.RT.conv.ssc || R.RT.conv.ssw) ? `<div><h3>Stellar reaction</h3><label class="mini-l"><select data-t2="stel" aria-label="Stellar reaction">${[["auto", "automatic (" + (R.RT.auto === "none" ? "none" : RX_NAME[R.RT.auto]) + ")"], ["ssc", "Stellar-Conduct"], ["ssw", "Stellar Swirl"], ["none", "none"]].map(([v, l]) => `<option value="${v}" ${(t.stel || "auto") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>${R.RT.st === "ssc" ? `<label class="mini-l">hits recorded by the field <input type="number" min="0" max="12" value="${tmRec(t)}" data-t="rec"></label>` : ""}</div>` : ""}</div>
   </div>
   ${any ? tmBuffsHTML(g, t, R) + tmRotHTML(g, t, R) + `<div class="card pad" id="tmSug"><h2>What would help most</h2><div class="note">Working it out…</div></div>` : ""}
   <div class="card pad"><details><summary>What this calculator does and does not cover</summary><div class="note" style="margin-top:8px;max-width:85ch">
-    <p><b>Covered:</b> character, ${W.toLowerCase()} and gear stats; set bonuses; buffs and enemy debuffs that the game text states as a plain number (“increases ATK by 20%”); buffs that scale with the buffer's own stats; average crits; enemy defence and resistance${g === "gi" ? "; Vaporize and Melt; elemental resonance" : "; number of enemies; the toughness bar"}.</p>
+    <p><b>Covered:</b> character, ${W.toLowerCase()} and gear stats; set bonuses; buffs and enemy debuffs that the game text states as a plain number (“increases ATK by 20%”); buffs that scale with the buffer's own stats; average crits; enemy defence and resistance${g === "gi" ? "; Vaporize, Melt, Aggravate and Spread; Lunar and Stellar reactions; Swirl, Hyperbloom, Bloom, Burgeon, Overloaded and similar reactions; elemental resonance" : "; number of enemies; the toughness bar; Elation damage; Break and Super Break; turns from the Speed & turns view; bonus abilities from traces"}.</p>
     <p><b>Read from text, so check them:</b> buffs come from reading the ability descriptions automatically. A buff that needs a special condition, or is worded unusually, can be missed or counted when it should not be. Every buff has a switch, an editable value and an “active % of the time” box, and you can add your own.</p>
-    <p><b>Not covered:</b> ${g === "gi" ? "reactions that deal their own damage (Swirl, Bloom, Overloaded, Electro-Charged, Lunar reactions), bonuses that add flat damage per hit, energy and cooldown checks" : "Break and Super Break damage, Elation damage, bonus abilities from traces (they are not in the data), energy and skill point checks, turn order (use the Speed & turns view)"}. The rotation is a simple default: set how often each ability is really used.</p></div></details></div>
+    <p><b>Not covered:</b> ${g === "gi" ? "how often reactions really happen (the counts are rough: change them in the Rotation table), bonuses that add flat damage per hit, energy and cooldown checks. The Lunar and Stellar formulas are community-tested; the game does not publish them" : "damage over time from a Break (Burn, Bleed and similar), True DMG (such as the part Aeon ★ Aha adds), energy and skill point checks, how fast Punchline and Certified Banger build up (type in what you usually have)"}. The rotation is a simple default: set how often each ability is really used.</p></div></details></div>
   </div>`;
   if (any) setTimeout(() => tmSuggest(g, t, R), 30);
 }
@@ -1872,17 +2204,17 @@ function tmBuffsHTML(g, t, R) {
       <td class="r"><input class="n num" type="number" min="0" max="100" step="5" data-b="up" data-id="${esc(b.id)}" value="${Math.round(b.up * 100)}" aria-label="Active percent of the time"> %</td>
       <td>${b.kind === "custom" ? `<button class="btn" data-rm="${b.cj}">Remove</button>` : b.edited ? `<button class="btn" data-reset="${esc(b.id)}">Reset</button>` : ""}</td></tr>`; };
   const groups = [["Buffs for the team and debuffs on the enemy", R.buffs.filter(b => b.to !== "self")], ["Each character's own bonuses (kit, " + (g === "hsr" ? "light cone" : "weapon") + ", sets)", R.buffs.filter(b => b.to === "self")]];
-  const KS = ["ATK%", "HP%", "DEF%", "CR", "CD", "DMG", "EM", "RESPEN", "DEFSHRED", "VULN"].filter(k => g === "gi" || k !== "EM");
+  const KS = ["ATK%", "HP%", "DEF%", "CR", "CD", "DMG", "EM", "Elation", "MERRY", "Break Effect", "BEFF", "SBRK", "RESPEN", "DEFSHRED", "VULN"].filter(k => g === "gi" ? !["Elation", "MERRY", "Break Effect", "BEFF", "SBRK"].includes(k) : k !== "EM");
   return `<div class="card pad"><h2>Buffs in play</h2><div class="note">Found automatically in the abilities, ${g === "hsr" ? "light cones" : "weapons"} and sets of this team. Click a buff to read the sentence it came from.</div>
     ${groups.map(([title, list], gi) => `<details ${gi === 0 ? "open" : ""}><summary>${title} (${list.filter(b => b.on).length} active of ${list.length})</summary><div class="tbl-wrap"><table class="tmbuffs"><thead><tr><th>On</th><th>From</th><th>Effect</th><th class="r">Value</th><th>Goes to</th><th class="r">Active</th><th></th></tr></thead><tbody>${list.map(row).join("") || `<tr><td colspan="7" class="muted">None found.</td></tr>`}</tbody></table></div></details>`).join("")}
     <div class="effrow" style="margin-top:8px"><b>Add your own:</b><select id="cbK" aria-label="Stat">${KS.map(k => `<option value="${k}">${esc(k.endsWith("%") ? k : TM_NAME[k])}</option>`).join("")}</select><input class="n" id="cbV" type="number" step="any" placeholder="value" aria-label="Value"><select id="cbTo" aria-label="Goes to"><option value="team">Whole team</option>${R.mem.map((m, i) => m ? `<option value="s${i}">${esc(m.name)} only</option>` : "").join("")}</select><button class="btn" id="cbAdd">Add buff</button><span class="note">percent, or points for Elemental Mastery</span></div></div>`;
 }
 function tmRotHTML(g, t, R) {
-  const TY = { basic: "Basic ATK", skill: "Skill", ult: "Ultimate", fua: "Follow-up", talent: "Talent", dot: "Damage over time", add: "Additional DMG", elation: "Elation", normal: "Normal", charged: "Charged", plunge: "Plunge", burst: "Burst" };
-  return `<div class="card pad"><h2>Rotation and damage</h2><div class="note">“Times” is how often the ability is used in one rotation${g === "hsr" ? " (about three turns per character)" : " (about " + (t.dur || 20) + " seconds)"}. The starting numbers are a simple default: change them to match how you play.</div>
+  const TY = { basic: "Basic ATK", skill: "Skill", ult: "Ultimate", fua: "Follow-up", talent: "Talent", dot: "Damage over time", add: "Additional DMG", elation: "Elation", break: "Break", sbreak: "Super Break", reaction: "Reaction", normal: "Normal", charged: "Charged", plunge: "Plunge", burst: "Burst" };
+  return `<div class="card pad"><h2>Rotation and damage</h2><div class="note">“Times” is how often the ability is used in ${R.tt ? "cycles 0–" + (R.tt.cyc - 1) + ", worked out from the turns each character gets" : "one rotation"}${R.tt ? "" : g === "hsr" ? " (about three turns per character)" : " (about " + (t.dur || 20) + " seconds)"}. The starting numbers are a simple default: change them to match how you play.</div>
     ${R.mem.filter(Boolean).map(m => `<details ${m.total > 0 ? "open" : ""}><summary><b style="color:${elColor(m.c.el)}">${esc(m.name)}</b> · <span class="num">${n0(m.total)}</span></summary><div class="tbl-wrap"><table class="tmrot"><thead><tr><th>Ability</th><th>Kind</th><th>Multiplier</th><th class="r">Times</th><th class="r">Average per use</th><th class="r">Total</th></tr></thead><tbody>
-      ${m.hits.map(h => `<tr class="${h.times ? "" : "off"}"><td>${esc(h.name)}<div class="note">${esc(h.kind)}</div></td><td>${TY[h.type] || h.type}${h.el === "Physical" && g === "gi" ? " · Physical" : ""}</td><td class="num">${h.terms.map(k => pc(k.coef) + " " + k.stat).join(" + ")}</td><td class="r"><input class="n num" type="number" min="0" max="99" step="1" value="${h.times}" data-rot="${h.key}" data-i="${m.i}" aria-label="Times used"></td><td class="r">${xn(n0(h.avg), tmHitEx(g, t, m, h), "num")}</td><td class="r num">${n0(h.avg * h.times)}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">No damage formula was found in this character's abilities (usual for pure supports).</td></tr>`}
-      </tbody></table></div>${m.hits.some(h => m.sl.rot && m.sl.rot[h.key] != null) ? `<button class="btn" data-rotreset="${m.i}">Back to default counts</button>` : ""}</details>`).join("")}</div>`;
+      ${m.hits.map(h => `<tr class="${h.times ? "" : "off"}"><td>${esc(h.name)}<div class="note">${esc(h.kind)}</div></td><td>${TY[h.type] || h.type}${h.el === "Physical" && g === "gi" ? " · Physical" : ""}</td><td class="num">${h.ela ? pc(h.ela.coef) + (h.ela.cnt > 1 ? " × " + h.ela.cnt : "") + " Elation" : h.brk ? pc(h.brk.mul, 0) + " Break" : h.sbk ? n0(h.sbk.tough) + " toughness" : h.rx && h.rx.mode !== "direct" ? +h.rx.coef.toFixed(2) + " × level" : h.terms.map(k => pc(k.coef) + (k.per ? " (+" + pc(k.per.k * Math.min(k.per.cap, m.F[k.per.stat] || 0)) + ")" : "") + " " + k.stat).join(" + ") + (h.rx ? " × " + +h.rx.coef.toFixed(2) : "")}</td><td class="r"><input class="n num" type="number" min="0" max="99" step="any" value="${h.times}" data-rot="${h.key}" data-i="${m.i}" aria-label="Times used"></td><td class="r">${xn(n0(h.avg), tmHitEx(g, t, m, h), "num")}</td><td class="r num">${n0(h.avg * h.times)}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">No damage formula was found in this character's abilities (usual for pure supports).</td></tr>`}
+      </tbody></table></div>${m.hits.some(h => h.times !== h.auto) ? `<button class="btn" data-rotreset="${m.i}">Back to default counts</button>` : ""}</details>`).join("")}</div>`;
 }
 function tmSuggest(g, t, R) {
   const box = $("tmSug"); if (!box || S.view !== "team" || !R.total) { if (box) box.querySelector(".note").textContent = "Nothing to compare yet: the team deals no damage with the current rotation."; return; }
@@ -1905,7 +2237,7 @@ function mountTeam() {
     const md = e.target.closest("#tmMode [data-m]"); if (md) { t.mode = md.dataset.m; redo(); return; }
     const rm = e.target.closest("[data-rm]"); if (rm) { t.custom.splice(+rm.dataset.rm, 1); redo(); return; }
     const rs = e.target.closest("[data-reset]"); if (rs) { delete t.buffs[rs.dataset.reset]; redo(); return; }
-    const rr = e.target.closest("[data-rotreset]"); if (rr) { delete t.slots[+rr.dataset.rotreset].rot; redo(); return; }
+    const rr = e.target.closest("[data-rotreset]"); if (rr) { delete t.slots[+rr.dataset.rotreset][g === "hsr" && t.rsrc === "spd" ? "rotS" : "rot"]; redo(); return; }
     if (e.target.id === "cbAdd") { const v = +$("cbV").value, k = $("cbK").value, to = $("cbTo").value; if (!v) { toast("Type a value first"); return; } const b = { k, v: TM_FLAT.has(k) ? v : v / 100, to: to === "team" ? (["RESPEN", "DEFSHRED", "VULN"].includes(k) ? "enemy" : "team") : "one" }; t.custom.push(b); if (b.to === "one") t.buffs["custom|" + (t.custom.length - 1)] = { tgt: +to.slice(1) }; redo(); }
   });
   app.addEventListener("change", e => {
@@ -1917,9 +2249,10 @@ function mountTeam() {
       redo(); }
     else if (d.mset) { const sl = t.slots[+d.i]; sl.msets = sl.msets || {}; sl.msets[d.mset] = el.value; redo(); }
     else if (d.man) { const sl = t.slots[+d.i]; sl.man = sl.man || {}; if (el.value === "") delete sl.man[d.man]; else sl.man[d.man] = TM_MANP.has(d.man) ? +el.value / 100 : +el.value; redo(); }
+    else if (d.t2) { if (el.value) t[d.t2] = el.value; else delete t[d.t2]; redo(); }
     else if (d.t) { t[d.t] = el.type === "checkbox" ? el.checked : +el.value; redo(); }
     else if (d.b) { const o = t.buffs[d.id] = t.buffs[d.id] || {}; if (d.b === "on") o.on = el.checked; else if (d.b === "up") o.up = Math.min(1, Math.max(0, +el.value / 100)); else if (d.b === "tgt") o.tgt = +el.value; else if (d.b === "v") { if (d.id.startsWith("custom|")) t.custom[+d.id.slice(7)].v = d.flat === "1" ? +el.value : +el.value / 100; else o.v = d.flat === "1" ? +el.value : +el.value / 100; } redo(); }
-    else if (d.rot) { const sl = t.slots[+d.i]; sl.rot = sl.rot || {}; sl.rot[d.rot] = Math.max(0, +el.value || 0); redo(); }
+    else if (d.rot) { const sl = t.slots[+d.i], rk = g === "hsr" && t.rsrc === "spd" ? "rotS" : "rot"; sl[rk] = sl[rk] || {}; sl[rk][d.rot] = Math.max(0, +el.value || 0); redo(); }
   });
 }
 
@@ -1933,7 +2266,7 @@ async function ensureGame(g) {
 // capabilities light up later; the page renders from browser storage first
 async function connect() {
   if (!(window.claude && window.claude.use)) { S.db = null; setSync("Saving in this browser"); return; }
-  const samp = window.claude.use("sample").then(x => { S.sample = x || null; if (S.sample && S.view === "char" && S.data[S.game]) renderAsk(curChar()); }).catch(() => {});
+  const samp = window.claude.use("sample").then(x => { S.sample = x || null; if (S.sample && S.sample.limits) S.sample.limits().then(l => { S.web = !!(l && l.webSearch); S.img = (l && l.images) || null; if ($("impShots")) $("impShots").hidden = !S.img; if ($("askWebL")) $("askWebL").hidden = !S.web; }).catch(() => {}); if (S.sample && S.view === "char" && S.data[S.game]) renderAsk(curChar()); }).catch(() => {});
   try {
     const [db, user] = await Promise.all([window.claude.use("db").catch(() => null), window.claude.use("user").catch(() => null)]);
     const id = db && user ? await user.id().catch(() => null) : null;

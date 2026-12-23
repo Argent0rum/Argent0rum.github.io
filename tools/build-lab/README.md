@@ -5,9 +5,10 @@ and its game data, so both are backed up and the data can refresh itself.
 
 - `data/hsr.json`, `data/genshin.json`: the game data the tool reads.
 - `update.py`: adds characters, weapons / light cones and gear sets that are new in the public data sources
-  (StarRailRes for Star Rail, the genshin-db package for Genshin). It never changes or removes existing
-  entries. New characters get real stats and skill numbers; their build advice is estimated from the kit and
-  labelled as an estimate.
+  (StarRailRes for Star Rail, the genshin-db package for Genshin), and refreshes the game facts of existing
+  entries (ability texts and numbers, traces, eidolons / constellations, set texts) when the sources change.
+  Curated build advice is never touched and nothing is removed. New characters get real stats and skill
+  numbers; their build advice is estimated from the kit and labelled as an estimate.
 - `page/`: the page itself (`index.html`, `backup.js`), as last published.
 - `last_update.txt`: what the last run added.
 

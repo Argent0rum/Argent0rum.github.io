@@ -2,8 +2,9 @@
 """Build Lab data updater.
 
 Adds characters, weapons / light cones and gear sets that are NEW in the public game-data sources to
-data/hsr.json and data/genshin.json. Existing entries are never changed or removed (they hold curated
-build advice), so the files only ever grow.
+data/hsr.json and data/genshin.json, and refreshes the game facts of existing entries (ability texts and
+numbers, traces, eidolons / constellations, passives, set texts) when the sources change. The curated build
+advice (weights, sets, main stats, weapons, teams, notes) is never touched, and nothing is ever removed.
 
 Sources (plain data, no API keys):
   Star Rail  - https://github.com/Mar-7th/StarRailRes  (index_min/en/*.json)
@@ -35,6 +36,7 @@ def get(url, binary=False):
 def clean(s):
     """Game text → plain text (drop colour tags and similar markup)."""
     s = re.sub(r"</?(color|i|b|u|unbreak|size|align)[^>]*>", "", s or "")
+    s = re.sub(r"#\{[^}]*\}", "", s)                # references the plain files cannot resolve
     return s.replace("\\n", "\n").strip()
 
 
@@ -86,25 +88,36 @@ def hsr_build(S):
             continue                                   # the second Trailblazer of each pair is identical
         v = S["character_promotions"][cid]["values"][-1]
         lv = lambda k: r4(v[k]["base"] + v[k]["step"] * 79)
+        # Reworked characters are listed twice in the source: original ids plus the same ids with a "1" in front.
+        # Only the reworked version counts (mixing them doubles the trace stats and shows outdated abilities).
+        pick = lambda ids: [i for i in ids if i.startswith("1" + cid)] or list(ids)
+        skills, trees = pick(c["skills"]), pick(c["skill_trees"])
+        ranks = [("1" + r if "1" + r in S["character_ranks"] else r) for r in c["ranks"]]
         traces = {}
-        for t in c["skill_trees"]:
+        for t in trees:
             for lev in S["character_skill_trees"].get(t, {}).get("levels", []):
                 for p in lev["properties"]:
                     name = HSR_PROP.get(p["type"]) or S["properties"].get(p["type"], {}).get("name", p["type"])
                     traces[name] = r4(traces.get(name, 0) + p["value"])
         kit, seen = [], set()
-        for sid in c["skills"]:
+        for sid in skills:
             s = S["character_skills"].get(sid)
-            if not s or not s["type_text"] or (s["type_text"], s["name"]) in seen:
+            if not s or not s["type_text"] or not s["name"] or (s["type_text"], s["name"]) in seen:
                 continue
             seen.add((s["type_text"], s["name"]))
             kit.append({"t": s["type_text"], "n": s["name"], "d": clean(s["desc"]), "p": s["params"], "m": s["max_level"], "tag": s["effect_text"]})
+        # bonus abilities from the trace tree ("major traces"); a few are listed in the kit already
+        known, tr = {k["n"] for k in kit}, []
+        for t in trees:
+            x = S["character_skill_trees"].get(t) or {}
+            if x.get("desc") and x.get("name") and x["name"] not in known:
+                tr.append({"n": x["name"], "d": clean(x["desc"]), "p": (x.get("params") or [[]])[0]})
         path = paths.get(c["path"], c["path"])
         name = f"Trailblazer ({path})" if cid.startswith("8") else c["name"]
         chars[cid] = {"name": name, "r": c["rarity"], "path": path, "el": {"Thunder": "Lightning"}.get(c["element"], c["element"]),
                       "base": {"HP": lv("hp"), "ATK": lv("atk"), "DEF": lv("def"), "SPD": lv("spd"), "CRIT Rate": lv("crit_rate"), "CRIT DMG": lv("crit_dmg")},
-                      "traces": traces, "eid": [{"n": S["character_ranks"][r]["name"], "d": clean(S["character_ranks"][r]["desc"])} for r in c["ranks"] if r in S["character_ranks"]],
-                      "kit": kit}
+                      "traces": traces, "eid": [{"n": S["character_ranks"][r]["name"], "d": clean(S["character_ranks"][r]["desc"])} for r in ranks if r in S["character_ranks"]],
+                      "kit": kit, "tr": tr}
     for lid, l in S["light_cones"].items():
         v, rk = S["light_cone_promotions"][lid]["values"][-1], S["light_cone_ranks"].get(lid, {})
         lcs[lid] = {"name": l["name"], "r": l["rarity"], "path": paths.get(l["path"], l["path"]),
@@ -115,12 +128,31 @@ def hsr_build(S):
     return chars, lcs, sets
 
 
+def refresh(old, new, fields):
+    """Copy changed game facts into an existing entry; an empty new value never overwrites an old one."""
+    hit = False
+    for f in fields:
+        if new.get(f) and json.dumps(old.get(f), sort_keys=True) != json.dumps(new[f], sort_keys=True):
+            old[f] = new[f]; hit = True
+    return hit
+
+
 def hsr_update(check):
     cur = json.loads((DATA / "hsr.json").read_text(encoding="utf-8"))
     S = {n: get(SRR + n + ".json") for n in ["characters", "character_promotions", "character_skills", "character_skill_trees", "character_ranks",
                                               "light_cones", "light_cone_promotions", "light_cone_ranks", "relic_sets", "paths", "properties"]}
     chars, lcs, sets = hsr_build(S)
-    added = {"characters": [], "light cones": [], "relic sets": []}
+    added = {"characters": [], "light cones": [], "relic sets": [], "refreshed": []}
+    for cid, c in chars.items():
+        o = cur["chars"].get(cid) or cur["chars"].get(cid + "b1")
+        if o and refresh(o, c, ("kit", "tr", "eid", "base", "traces")):
+            added["refreshed"].append(o["name"])
+    for lid, l in lcs.items():
+        if lid in cur["lcs"] and refresh(cur["lcs"][lid], l, ("d", "p", "stats", "sk")):
+            added["refreshed"].append(l["name"])
+    for n, s in sets.items():
+        if n in cur["sets"] and refresh(cur["sets"][n], s, ("d",)):
+            added["refreshed"].append(n)
     names = {c["name"] for c in cur["chars"].values()}
     for cid, c in chars.items():
         if cid in cur["chars"] or cid + "b1" in cur["chars"] or "{" in c["name"]:
@@ -238,8 +270,25 @@ def gi_advice(c, weapons):
 
 def gi_update(check, path):
     cur = json.loads((DATA / "genshin.json").read_text(encoding="utf-8"))
-    chars, weapons, sets = gi_build_all(gi_data(path))
-    added = {"characters": [], "weapons": [], "artifact sets": []}
+    G = gi_data(path)
+    chars, weapons, sets = gi_build_all(G)
+    # game ids, used by the page to read showcase imports
+    for group, src, built in (("chars", "characters", chars), ("weapons", "weapons", weapons), ("sets", "artifacts", sets)):
+        for store in (cur[group], built):
+            for key, item in store.items():
+                gid = G["data"]["English"].get(src, {}).get(key, {}).get("id")
+                if gid:
+                    item["gid"] = gid
+    added = {"characters": [], "weapons": [], "artifact sets": [], "refreshed": []}
+    for key, c in chars.items():
+        if key in cur["chars"] and refresh(cur["chars"][key], c, ("tal", "pas", "cons", "base", "ascv", "cr", "cd")):
+            added["refreshed"].append(c["name"])
+    for key, w in weapons.items():
+        if key in cur["weapons"] and refresh(cur["weapons"][key], w, ("R", "atk", "subv", "pn")):
+            added["refreshed"].append(w["name"])
+    for key, s in sets.items():
+        if key in cur["sets"] and refresh(cur["sets"][key], s, ("e1", "e2", "e4")):
+            added["refreshed"].append(s["name"])
     for key, w in weapons.items():
         if key not in cur["weapons"]:
             cur["weapons"][key] = w; added["weapons"].append(w["name"])
@@ -283,7 +332,7 @@ def main():
         n = sum(len(v) for v in added.values())
         if n and "--dry" not in sys.argv:
             (DATA / file).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"); changed = True
-        report.append(f"{name}: " + ("; ".join(f"{len(v)} new {k}: {', '.join(v[:12])}{' …' if len(v) > 12 else ''}" for k, v in added.items() if v) or "nothing new"))
+        report.append(f"{name}: " + ("; ".join(f"{len(v)} {'texts or numbers refreshed' if k == 'refreshed' else 'new ' + k}: {', '.join(v[:12])}{' …' if len(v) > 12 else ''}" for k, v in added.items() if v) or "nothing new"))
     print("\n".join(report))
     (HERE / "last_update.txt").write_text("\n".join(report) + "\n", encoding="utf-8") if changed else None
     if any("FAILED" in r for r in report):
