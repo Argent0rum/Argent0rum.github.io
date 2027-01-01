@@ -1,16 +1,38 @@
 {
- "generets": "2026-12-31T13:27:24Z",
+ "generets": "2027-01-01T13:55:31Z",
  "repos": [
+  {
+   "name": "aizsardzibas-izdevumi",
+   "description": "Aizsardzības izdevumi Eiropā 2000–šodien: dati, aprēķini un grafiki kursa darbam",
+   "homepage": null,
+   "has_pages": true,
+   "fork": false,
+   "pushed_at": "2027-01-01T13:40:07Z",
+   "created_at": "2026-10-21T20:33:04Z",
+   "topics": [],
+   "html_url": "https://github.com/Argent0rum/aizsardzibas-izdevumi"
+  },
   {
    "name": "manga-tracker",
    "description": "One place for all the manga I follow: new chapters, progress and links",
    "homepage": null,
    "has_pages": true,
    "fork": false,
-   "pushed_at": "2026-12-31T13:09:12Z",
+   "pushed_at": "2027-01-01T13:08:50Z",
    "created_at": "2026-10-22T09:19:52Z",
    "topics": [],
    "html_url": "https://github.com/Argent0rum/manga-tracker"
+  },
+  {
+   "name": "latvijas-dles",
+   "description": null,
+   "homepage": "https://latvijas-dles.vercel.app",
+   "has_pages": false,
+   "fork": false,
+   "pushed_at": "2027-01-01T02:20:59Z",
+   "created_at": "2026-10-30T15:20:58Z",
+   "topics": [],
+   "html_url": "https://github.com/Argent0rum/latvijas-dles"
   },
   {
    "name": "Argent0rum.github.io",
@@ -18,7 +40,7 @@
    "homepage": null,
    "has_pages": true,
    "fork": false,
-   "pushed_at": "2026-12-30T13:12:31Z",
+   "pushed_at": "2026-12-31T13:27:26Z",
    "created_at": "2026-10-21T21:36:34Z",
    "topics": [],
    "html_url": "https://github.com/Argent0rum/Argent0rum.github.io"
@@ -33,28 +55,6 @@
    "created_at": "2026-10-21T20:55:43Z",
    "topics": [],
    "html_url": "https://github.com/Argent0rum/latvijas-ekonomika"
-  },
-  {
-   "name": "aizsardzibas-izdevumi",
-   "description": "Aizsardzības izdevumi Eiropā 2000–šodien: dati, aprēķini un grafiki kursa darbam",
-   "homepage": null,
-   "has_pages": true,
-   "fork": false,
-   "pushed_at": "2026-12-22T12:30:46Z",
-   "created_at": "2026-10-21T20:33:04Z",
-   "topics": [],
-   "html_url": "https://github.com/Argent0rum/aizsardzibas-izdevumi"
-  },
-  {
-   "name": "latvijas-dles",
-   "description": null,
-   "homepage": "https://latvijas-dles.vercel.app",
-   "has_pages": false,
-   "fork": false,
-   "pushed_at": "2026-12-13T09:34:44Z",
-   "created_at": "2026-10-30T15:20:58Z",
-   "topics": [],
-   "html_url": "https://github.com/Argent0rum/latvijas-dles"
   },
   {
    "name": "econ-playground",
